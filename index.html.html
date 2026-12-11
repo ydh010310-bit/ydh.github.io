@@ -1,0 +1,2274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>유원 보상 Agent — 파이프라인 ② 재원 (0730)</title>
+<style>
+  :root{
+    --ground:#EBEEF3; --surface:#FFFFFF; --surface-2:#F5F7FB; --ink:#19212E; --muted:#586172;
+    --faint:#98A2B3; --line:#DCE2EC; --accent:#34489E; --accent-ink:#fff; --accent-soft:#E7EAF7;
+    --crit:198,65,63; --ok:44,146,102; --warn:214,140,46; --purple:124,92,208;
+    --radius:12px; --shadow:0 1px 2px rgba(20,30,50,.05),0 6px 20px rgba(20,30,50,.06);
+    --mono:"SF Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+    --sans:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  }
+  @media (prefers-color-scheme:dark){:root{
+    --ground:#0E1218; --surface:#161B23; --surface-2:#1D242F; --ink:#E7ECF3; --muted:#9AA5B6;
+    --faint:#6A7688; --line:#28303C; --accent:#8B98EA; --accent-ink:#0E1218; --accent-soft:#222946;
+    --crit:224,108,104; --ok:79,185,138; --warn:228,166,84; --purple:167,139,250;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.32);
+  }}
+  :root[data-theme="dark"]{
+    --ground:#0E1218; --surface:#161B23; --surface-2:#1D242F; --ink:#E7ECF3; --muted:#9AA5B6;
+    --faint:#6A7688; --line:#28303C; --accent:#8B98EA; --accent-ink:#0E1218; --accent-soft:#222946;
+    --crit:224,108,104; --ok:79,185,138; --warn:228,166,84; --purple:167,139,250;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.32);
+  }
+  :root[data-theme="light"]{
+    --ground:#EBEEF3; --surface:#FFFFFF; --surface-2:#F5F7FB; --ink:#19212E; --muted:#586172;
+    --faint:#98A2B3; --line:#DCE2EC; --accent:#34489E; --accent-ink:#fff; --accent-soft:#E7EAF7;
+    --crit:198,65,63; --ok:44,146,102; --warn:214,140,46; --purple:124,92,208;
+    --shadow:0 1px 2px rgba(20,30,50,.05),0 6px 20px rgba(20,30,50,.06);
+  }
+  *{box-sizing:border-box}
+  body{zoom:0.8;margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+  h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
+  .num{font-variant-numeric:tabular-nums;font-family:var(--mono)}
+  .bar{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .brand{display:flex;align-items:baseline;gap:10px;font-weight:700;font-size:15px;letter-spacing:-.01em}
+  .brand small{font-weight:500;color:var(--muted)}
+  .badge{font-size:11px;font-weight:600;letter-spacing:.03em;color:var(--accent);background:var(--accent-soft);padding:2px 8px;border-radius:20px}
+  .actions{display:flex;gap:8px}
+  button{font-family:inherit;font-size:13px;font-weight:600;border-radius:9px;cursor:pointer;padding:9px 14px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);transition:filter .12s}
+  button:hover{filter:brightness(1.06)}
+  button.ghost{background:transparent;color:var(--muted);border-color:var(--line)}
+  button:disabled{opacity:.5;cursor:not-allowed;filter:none}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .shell{display:grid;grid-template-columns:186px 1fr;gap:16px;max-width:1360px;margin:0 auto;padding:16px}
+  .rail{position:sticky;top:73px;align-self:start;display:flex;flex-direction:column;gap:5px}
+  .rail .nav{display:flex;align-items:center;gap:9px;width:100%;justify-content:flex-start;text-align:left;background:transparent;border:1px solid transparent;color:var(--muted);padding:10px 11px;font-size:13.5px}
+  .rail .nav .n{font-family:var(--mono);font-size:11px;font-weight:700;background:var(--surface-2);color:var(--faint);border-radius:6px;padding:2px 6px;min-width:30px;text-align:center}
+  .rail .nav.on{background:var(--accent-soft);color:var(--accent);border-color:rgba(90,110,200,.35)}
+  .rail .nav.on .n{background:var(--accent);color:var(--accent-ink)}
+  .rail .nav:hover:not(.on){background:var(--surface-2);color:var(--ink);filter:none}
+  .railnote{margin-top:8px;padding-top:10px;font-size:11px;line-height:1.55;color:var(--faint);border-top:1px solid var(--line)}
+  .page{min-width:0}
+  .pagehead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .pagehead h2{font-size:16px}
+  .pagehead .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .pagehead .sp{flex:1 1 auto}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+  .leftcol{display:flex;flex-direction:column;gap:10px;align-self:stretch;position:sticky;top:73px}
+  .panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:14px}
+  .fld{margin-bottom:14px}
+  .fld label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  .fld label .mk{color:var(--faint);font-weight:500}
+  .fld select,.fld input.ci{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink);font-family:inherit;font-size:13px}
+  .ro{padding:8px 10px;border:1px dashed var(--line);border-radius:8px;background:var(--surface-2);color:var(--muted);font-size:12.5px}
+  .rowbtwn{display:flex;justify-content:space-between;align-items:center}
+  input[type=range]{width:100%;accent-color:var(--accent);margin:2px 0}
+  .val{font-family:var(--mono);font-weight:600;font-size:13px}
+  .sep{height:1px;background:var(--line);margin:14px 0}
+  .hint{font-size:11.5px;color:var(--faint);line-height:1.5;margin:6px 0 0}
+  .chip{font-size:10.5px;font-weight:700;border-radius:20px;padding:2px 8px;margin-left:4px}
+  .chip.saved{background:var(--surface-2);color:var(--faint);border:1px solid var(--line)}
+  .chip.dirty{background:rgba(var(--warn),.16);color:rgb(var(--warn))}
+  .baseline{color:var(--muted);font-size:12.5px}
+  .baseline b{color:var(--ink);font-weight:600}
+  .results{display:flex;flex-direction:column;gap:10px;min-width:0;align-self:start}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;min-width:0}
+  .card h3{font-size:14px;margin-bottom:2px}
+  .card .sub{font-size:12px;color:var(--muted);margin-bottom:12px}
+  .app{display:grid;grid-template-columns:300px 1fr;gap:16px;min-width:0}
+  @media (max-width:960px){.shell{grid-template-columns:1fr}.rail{position:static;flex-direction:row;flex-wrap:wrap}.app{grid-template-columns:1fr}.leftcol{position:static}}
+  svg{display:block;width:100%;height:auto}
+  .tblwrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{padding:7px 9px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600}
+  td.l,th.l{text-align:left}
+  tbody tr:hover{background:var(--surface-2)}
+  .dsec{margin-bottom:16px}
+  .stitle{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .stitle .n{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:2px 7px}
+  .stitle h3{font-size:14.5px}
+  .count{font-size:11px;font-weight:700;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:20px;padding:2px 9px}
+  .dsub{font-size:12px;color:var(--muted);margin:2px 0 12px;line-height:1.5}
+  .tbl2{border-collapse:collapse;width:100%;font-size:12.5px;min-width:520px}
+  .tbl2 th,.tbl2 td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  .tbl2 th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600}
+  .tbl2 td.n,.tbl2 th.n{text-align:right;font-family:var(--mono)}
+  .tbl2 tbody tr:hover{background:var(--surface-2)}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .dot.g{background:rgb(var(--ok))}.dot.a{background:rgb(var(--warn))}.dot.r{background:rgb(var(--crit))}.dot.n{background:var(--faint)}
+  .warnbox{display:flex;gap:10px;align-items:flex-start;background:rgba(var(--warn),.1);border:1px solid rgba(var(--warn),.35);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5;margin-bottom:12px}
+  .warnbox .ic{font-weight:800;color:rgb(var(--warn));font-size:14px;line-height:1.3}
+  .infobox{display:flex;gap:10px;align-items:flex-start;background:var(--accent-soft);border:1px solid rgba(90,110,200,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.55;margin-bottom:12px}
+  .infobox .ic{font-weight:800;color:var(--accent)}
+  .upgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:640px){.upgrid{grid-template-columns:1fr}}
+  .upcard{border:1px solid var(--line);border-radius:10px;padding:12px 13px;background:var(--surface-2)}
+  .upcard.form{border-style:dashed}
+  .upcard .t{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .upcard .t b{font-size:13px}
+  .upcard .m{font-size:11.5px;color:var(--muted);line-height:1.5}
+  .spill{font-size:10px;font-weight:700;border-radius:20px;padding:2px 8px;white-space:nowrap}
+  .spill.wait{background:rgba(var(--warn),.15);color:rgb(var(--warn))}
+  .spill.from{background:var(--accent-soft);color:var(--accent)}
+  .uprow{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .filebtn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:8px;padding:6px 11px;cursor:pointer}
+  .filebtn.ghost{background:transparent;color:var(--muted);border-color:var(--line)}
+  .fmeta{font-size:11.5px;color:var(--faint)}
+  .sublabel{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;margin-bottom:6px}
+  .tagm{font-size:10.5px;font-weight:700;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:20px;padding:2px 8px}
+  .modal-bg{position:fixed;inset:0;background:rgba(10,15,25,.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+  .modal{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:20px}
+  .modal h3{font-size:16px;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+  .modal .msub{font-size:12.5px;color:var(--muted);line-height:1.55;margin-bottom:14px}
+  .clsrow{border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:10px}
+  .clsrow .cn{font-weight:650;font-size:13.5px}
+  .clsrow .note{font-size:11.5px;color:var(--faint);margin-left:8px;font-weight:400}
+  .classify{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;align-items:center}
+  .classify label{display:inline-flex;align-items:center;gap:5px;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:5px 9px;cursor:pointer;background:var(--surface)}
+  .modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+  /* ===== ② 재원 전용 ===== */
+  .ggrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:640px){.ggrid{grid-template-columns:1fr}}
+  .idx{display:grid;grid-template-columns:1.3fr .7fr .8fr;gap:8px;align-items:center;margin-bottom:7px}
+  .idx label{font-size:12px;color:var(--muted)}
+  .idx input{padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--ink);font-family:var(--mono);font-size:12.5px;text-align:right}
+  .idx .u{font-size:11px;color:var(--faint)}
+  .flowt td.em,.flowt th.em{background:var(--accent-soft)}
+  .flowt tr.total td{font-weight:700;border-top:2px solid var(--line)}
+  .flowt td.minus{color:rgb(var(--crit))}
+  .kpi{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 12px}
+  .kpi .k{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-width:120px}
+  .kpi .k .lab{font-size:10.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
+  .kpi .k .v{font-family:var(--mono);font-weight:700;font-size:17px;margin-top:2px}
+  .kpi .k.hero{background:var(--accent-soft);border-color:rgba(90,110,200,.35)}
+  .kpi .k.hero .v{color:var(--accent)}
+  #fConcl .kpi{gap:12px}
+  #fConcl .kpi .k{flex:1 1 130px}
+  /* 첫 화면 담기 — 재원 산정 결과 살짝 축소 (0809) */
+  .card#fConcl{padding:12px 14px}
+  #fConcl .kpi{gap:10px;margin:2px 0 2px}
+  #fConcl .kpi .k{padding:6px 11px}
+  #fConcl .kpi .k .v{font-size:15px}
+  .pmrow{display:grid;grid-template-columns:38px 1fr auto;gap:8px;align-items:center;font-size:10.5px;margin-bottom:2px}
+  .pmbar{height:9px;border-radius:4px;overflow:hidden;display:flex;background:var(--surface-2);border:1px solid var(--line)}
+  .pmbar i{display:block;height:100%}
+  .pmbar .fix{background:rgba(90,110,200,.55)}
+  .pmbar .var{background:rgba(var(--ok),.6)}
+  .pmpct{font-family:var(--mono);font-size:10.5px;color:var(--muted);white-space:nowrap}
+  .stackrow{display:grid;grid-template-columns:96px 1fr auto;gap:10px;align-items:center;font-size:12px;margin-bottom:8px}
+  .stack{height:22px;border-radius:6px;overflow:hidden;display:flex;background:var(--surface-2);border:1px solid var(--line)}
+  .stack i{display:block;height:100%}
+  .s1{background:rgba(90,110,200,.6)}.s2{background:rgba(var(--warn),.6)}.s3{background:rgba(var(--ok),.55)}.s4{background:repeating-linear-gradient(45deg,var(--surface-2),var(--surface-2) 4px,var(--line) 4px,var(--line) 8px)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:11.5px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .swatch{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .pctbar{position:relative;height:30px;border-radius:7px;background:linear-gradient(90deg,rgba(var(--crit),.14),rgba(var(--warn),.14),rgba(var(--ok),.14));border:1px solid var(--line);margin:6px 0}
+  .pctbar .tick{position:absolute;top:0;bottom:0;width:2px;background:var(--accent)}
+  .pctbar .tick.t2{background:rgb(var(--ok));opacity:.8}
+  .pctbar .cap{position:absolute;top:-16px;font-size:10px;font-family:var(--mono);color:var(--muted);transform:translateX(-50%)}
+  .gray{color:var(--faint)}
+  .mono{font-family:var(--mono)}
+  .srcnote{font-size:11px;color:var(--faint);margin-top:8px;line-height:1.5}
+  .pradd{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .pradd select,.pradd input{padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:12.5px}
+  .pradd input{width:58px;text-align:right;font-family:var(--mono)}
+  .prrow{display:flex;align-items:center;gap:10px;font-size:12.5px;padding:6px 9px;border:1px solid var(--line);border-radius:7px;margin-top:7px;background:var(--surface)}
+  .prrow .x{margin-left:auto;cursor:pointer;color:var(--faint);border:none;background:none;font-size:15px;padding:0 4px;line-height:1}
+  /* ===== ③ 배분 요소 CSS (통합) ===== */
+  .optbox{background:var(--accent-soft);border:1px solid rgba(90,110,200,.35);border-radius:10px;padding:11px 12px;margin-bottom:6px}
+  .optbox .ot{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--accent);font-weight:700;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between}
+  .rtbl{width:100%;font-size:12px;border-collapse:collapse;margin-top:4px}
+  .rtbl th{font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:var(--faint);font-weight:600;text-align:right;padding:2px 3px}
+  .rtbl th:first-child{text-align:left}
+  .rtbl td{padding:3px 3px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px}
+  .rtbl td:first-child{text-align:left}
+  .rtbl td:not(:first-child){text-align:right;font-family:var(--mono);color:var(--ink);font-weight:700}
+  .rtbl td.opt{color:var(--accent)}
+  .ffoot{font-size:11px;color:var(--faint);margin:7px 0 0;line-height:1.55}
+  /* 좌측 패널 컴팩트 — 첫 진입 시 안 잘리게 (0809) */
+  .leftcol .panel{padding:12px 14px}
+  .leftcol .panel h2{margin-bottom:9px}
+  .leftcol .fld{margin-bottom:9px}
+  .leftcol .sep{margin:9px 0}
+  .leftcol .optbox{padding:8px 10px;margin-bottom:0}
+  .leftcol .rtbl td{padding:2px 3px}
+  .leftcol .ffoot{margin:5px 0 0;line-height:1.4}
+  .ffoot b{color:var(--ink);font-family:var(--mono)}
+  .tabs{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+  .tabs .tab{background:transparent;border:1px solid transparent;border-bottom:none;color:var(--muted);border-radius:9px 9px 0 0;padding:8px 15px;font-size:13px;font-weight:600;margin-bottom:-1px}
+  .tabs .tab.on{color:var(--accent);background:var(--surface);border-color:var(--line);border-bottom:1px solid var(--surface)}
+  .tabs .tab:hover:not(.on){background:var(--surface-2);color:var(--ink);filter:none}
+  svg{display:block;width:100%;height:auto}
+  .dline{width:14px;height:0;border-top:2px solid var(--accent);display:inline-block}
+  .srch{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .srch input{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink);font-family:inherit;font-size:13px;min-width:200px}
+  .srch .hit{font-size:11.5px;color:var(--muted)}
+  .dist{display:flex;flex-direction:column;gap:8px}
+  .dist .row{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:start;font-size:12px}
+  .dist .row>span:first-child{line-height:16px}
+  .dcol{display:flex;flex-direction:column;gap:3px}
+  .dnums{display:flex}
+  .dnums span{text-align:center;font-family:var(--mono);font-size:11px;font-weight:600}
+  .card#distCard{padding-top:10px}
+  #distCard h3{margin-bottom:20px}
+  .dbar{height:16px;border-radius:5px;overflow:hidden;display:flex;background:var(--surface-2)}
+  .dbar i{display:block;height:100%}
+  /* ① Pay Band 페이지 분포·히트맵 = 백업(4요소카드 0809) 크기 정합 · 히트맵이 분포 높이에 딸려 커지므로 분포를 백업 크기로(③ 배분 페이지는 안 건드림) */
+  #f-page-payband .dist{gap:4px}
+  #f-page-payband .dist .row{grid-template-columns:34px 1fr}
+  #f-page-payband .dbar{height:12px}
+  /* 3번 재원·배분: 재원·최적화 카드 밑단 정렬(크기 유지·아래로 밀어 등급·zone 분포 밑단에 맞춤) */
+  #f-page-result .leftcol .panel:last-child{margin-top:auto}
+  /* 방어선 입력칸: 좁은 들여쓰기 안에서 라벨 한 줄·입력칸 작게 */
+  .dfld .idx{grid-template-columns:1fr 64px auto;gap:6px}
+  .dfld .idx label{white-space:nowrap}
+  .dfld .idx input{padding:4px 6px}
+  .dcount{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+  .dtwrap{overflow-x:auto;max-height:420px;overflow-y:auto}
+  table.dt{border-collapse:collapse;width:100%;font-size:12px;min-width:760px}
+  table.dt th,table.dt td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  table.dt th{font-size:10.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--surface);z-index:1}
+  table.dt td.l,table.dt th.l{text-align:left}
+  table.dt tbody tr:hover{background:var(--surface-2)}
+  table.dt tr.hl{background:rgba(var(--warn),.14)!important;outline:2px solid rgb(var(--warn));outline-offset:-2px}
+  .pill{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px}
+  .zdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  .zdot.g{background:rgb(var(--crit))}.zdot.a{background:rgb(var(--warn))}.zdot.s{background:rgb(var(--ok))}.zdot.r{background:rgb(var(--purple))}
+
+  /* ===== ① 데이터설정 편입 CSS ===== */
+  .fl{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;background:rgba(var(--warn),.16);color:rgb(var(--warn));white-space:nowrap}
+  .lst{font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 7px;border:1px solid var(--line)}
+  .lst.o{background:rgba(var(--accent),.10);color:var(--accent);border-color:rgba(90,110,200,.35)}
+  .lst.x{background:var(--surface-2);color:var(--muted)}
+  .tbl2 select{padding:4px 7px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--ink);font-family:inherit;font-size:12px}
+  .tbl2 input.ci{padding:4px 7px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--ink);font-family:inherit;font-size:12px;width:112px}
+  .tbl2 .delrow{padding:2px 8px;font-size:11.5px;margin-left:6px}
+  .tbl2 tr.off td:not(:last-child){opacity:.45}
+  .mapwrap{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:4px}
+  @media(max-width:720px){.mapwrap{grid-template-columns:1fr}}
+  .maph{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+  .scroll{max-height:270px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .scroll .tbl2{min-width:0}
+  .scroll .tbl2 td{padding:5px 8px}
+
+  /* ===== ① Pay Band 결과 CSS ===== */
+  .fld select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink);font-family:inherit;font-size:13px}
+  .subblk{margin-bottom:2px}
+  .assume{font-size:12.5px;color:var(--muted);line-height:1.6;margin:0}
+  .assume b{color:var(--ink)}
+  .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:640px){.rgrid{grid-template-columns:1fr}}
+  .fld2 label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  .fld2 .mk2{color:var(--faint);font-weight:500}
+  .fld2 select,.fld2 .ci2{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink);font-family:inherit;font-size:13px}
+  .fld2 .ro{padding:8px 10px;border:1px dashed var(--line);border-radius:8px;background:var(--surface-2);color:var(--muted);font-size:12.5px}
+  .valrow{font-size:12.5px;color:var(--ink);background:rgba(var(--crit),.08);border:1px solid rgba(var(--crit),.3);border-radius:8px;padding:8px 10px;margin-bottom:8px;line-height:1.5}
+  .grid15{display:grid;grid-template-columns:auto repeat(3,1fr);gap:4px 6px;align-items:center;margin-top:6px}
+  .grid15 .gh{font-size:11px;color:var(--faint);text-align:center}
+  .grid15 .gr{font-size:11.5px;color:var(--muted)}
+  .grid15 input{width:100%;padding:4px 2px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--ink);font-family:var(--mono);font-size:12px;text-align:center}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .heat{display:grid;grid-template-columns:repeat(3,1fr);column-gap:4px;row-gap:3px}
+  .heat .hh{font-size:12px;color:var(--muted);font-weight:600;text-align:center;padding:2px 0 0}
+  .heat .rl{font-size:12px;color:var(--ink);font-weight:600;display:flex;align-items:center}
+  .hc{border-radius:8px;padding:9px 6px;text-align:center;border:1px solid transparent}
+  .hc .c{font-family:var(--mono);font-weight:700;font-size:14px}
+  .hc .t{font-size:10px;opacity:.85}
+  .hc.empty{background:var(--surface-2);color:var(--faint);border-color:var(--line)}
+  .distcard{display:flex;flex-direction:column}
+  .distcard .dist{flex:1;justify-content:space-between}
+  .flat{color:var(--faint)}
+  .audit ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .audit li{display:flex;gap:8px;align-items:flex-start;font-size:11px;line-height:1.45;padding:6px 8px;border-radius:8px;background:var(--surface-2);border-left:3px solid var(--line)}
+  .audit li.warn{border-left-color:rgb(var(--warn))}
+  .audit li.crit{border-left-color:rgb(var(--crit))}
+  .audit li.ok{border-left-color:rgb(var(--ok))}
+  .audit li.purple{border-left-color:rgb(var(--purple))}
+  .audit b{font-weight:650}
+  .audit .tag{font-size:9.5px;font-weight:700;letter-spacing:.03em;color:var(--muted);text-transform:uppercase;min-width:40px}
+  .card.audit{padding:12px 13px}
+  .audit h3{font-size:12px;margin-bottom:8px}
+  .efx{margin:0 0 8px}
+  .kpi4{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:stretch}
+  .kcard{background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);padding:6px 9px;display:flex;flex-direction:column;min-width:0}
+  .khead{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+  .knum{font-family:var(--mono);font-size:9px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:5px;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .ktitle{font-size:10.5px;font-weight:650;color:var(--ink);line-height:1.15;letter-spacing:-.01em;min-width:0}
+  .kbody{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px}
+  .kbody.split{gap:0;align-items:stretch}
+  .kbody.split .kline{width:100%;padding:2px 0}
+  .kbody.split .kline+.kline{border-top:1px dashed var(--line)}
+  .khero{display:flex;justify-content:center;align-items:baseline;gap:7px;flex-wrap:wrap}
+  .khero .kb{font-size:10.5px;color:var(--faint);font-family:var(--mono)}
+  .khero .karr{color:var(--faint);font-size:10px}
+  .khero .ka{font-size:16px;font-weight:750;color:var(--ink);font-family:var(--mono);letter-spacing:-.02em;line-height:1}
+  .khero .ka .u{font-size:10px;font-weight:650;color:var(--muted);margin-left:1px}
+  .kline{display:flex;justify-content:center;align-items:baseline;gap:7px}
+  .kline .rl{font-size:10px;color:var(--muted);font-weight:600;min-width:42px;text-align:right}
+  .kline .kb{font-size:10.5px;color:var(--faint);font-family:var(--mono)}
+  .kline .karr{color:var(--faint);font-size:9px}
+  .kline .ka{font-size:12.5px;font-weight:700;color:var(--ink);font-family:var(--mono);line-height:1}
+  .kd{font-family:var(--mono);font-size:9px;font-weight:700;color:rgb(var(--ok));background:rgba(var(--ok),.13);border-radius:20px;padding:1px 5px;white-space:nowrap}
+  .kcap{font-size:9.5px;color:var(--muted);font-weight:600;text-align:center;letter-spacing:-.01em;line-height:1.15}
+  .strip{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .strip .kv{font-size:11px;background:var(--surface-2);border:1px solid var(--line);border-radius:7px;padding:4px 8px;color:var(--muted)}
+  .strip .kv b{color:var(--ink);font-family:var(--mono)}
+  .clsrow select{padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--ink);font-family:inherit;font-size:12.5px;min-width:170px}
+  /* ===== ④ 성과급·총보상 (병합 차집합) ===== */
+  .mkt{margin-top:4px}
+  .mkt .mkttitle{font-size:13px;font-weight:650;color:var(--ink);margin-bottom:14px}
+  .pbrow{margin-bottom:15px}
+  .pbrow .pbtop{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .pbrow .pblab{font-size:12px;color:var(--muted)}
+  .pbrow .pbval{font-family:var(--mono);font-weight:700;font-size:14px;color:var(--ink)}
+  .pbtrack{position:relative;height:11px;border-radius:20px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+  .pbfill{position:absolute;left:0;top:0;bottom:0;border-radius:20px;transition:width .25s ease}
+  .pbfill.f-base{background:linear-gradient(90deg,rgba(90,110,200,.55),rgba(90,110,200,.95))}
+  .pbfill.f-tot{background:linear-gradient(90deg,rgba(var(--ok),.5),rgba(var(--ok),.95))}
+  .pbmid{position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--faint);opacity:.55}
+  .tcard{display:grid;grid-template-columns:300px 1fr;gap:18px}
+  @media (max-width:720px){.tcard{grid-template-columns:1fr}}
+  .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;margin:2px 0 12px}
+  .crumbs .cr{color:var(--accent);cursor:pointer;font-weight:600}
+  .crumbs .cr.cur{color:var(--ink);cursor:default;font-weight:700}
+  .crumbs .sepx{color:var(--faint)}
+  .crumbs .backb{font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:7px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);cursor:pointer;margin-right:4px}
+  .crumbs .backb:hover{background:var(--accent-soft);color:var(--accent);filter:none}
+  tr.clk{cursor:pointer}
+  tr.clk:hover{background:var(--accent-soft)}
+  td.go{color:var(--accent);font-weight:700;text-align:right}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">유원 보상 Agent</div>
+  <button class="ghost" id="theme" style="margin-left:auto">◐ 테마</button>
+</header>
+
+<div class="shell">
+  <nav class="rail">
+    <button class="nav on" data-p="input"><span class="n">1</span> 데이터·지표</button>
+    <button class="nav" data-p="payband"><span class="n">2</span> Pay Band</button>
+    <button class="nav" data-p="result"><span class="n">3</span> 재원 · 배분</button>
+    <button class="nav" data-p="perf"><span class="n">4</span> 성과급·총보상</button>
+  </nav>
+
+  <!-- ===================== 1 데이터·지표 ===================== -->
+  <div class="page" id="f-page-input">
+  <div class="tabs" id="dataTabs" style="margin-bottom:14px">
+    <button class="tab on" data-dtab="pb">① Pay Band 데이터</button>
+    <button class="tab" data-dtab="fin">②·③ 재원·배분 데이터</button>
+    <button class="tab" data-dtab="perf">④ 성과급 데이터</button>
+  </div>
+  <div id="dtab-fin" hidden>
+    <!-- 1-A 연1회 지표 -->
+    <section class="card dsec">
+      <div class="stitle"><span class="n">1-A</span><h3>연 1회 회사 지표</h3><span class="count">적정인상률 4계수용</span></div>
+      <div class="ggrid">
+        <div class="upcard">
+          <div class="t"><b>① 대내경제생산성</b><span class="tagm">예시</span></div>
+          <div class="idx"><label>경제성장률</label><input id="ixGrowth" value="2.7"><span class="u">% · 한국은행</span></div>
+          <div class="idx"><label>소비자물가(CPI)</label><input id="ixCpi" value="5.1"><span class="u">% · 통계청</span></div>
+          <div class="idx"><label>취업자 증가율</label><input id="ixEmp" value="3.0"><span class="u">% · 통계청</span></div>
+        </div>
+        <div class="upcard">
+          <div class="t"><b>② 대외환경</b><span class="tagm">예시</span></div>
+          <div class="idx"><label>신조선가지수</label><input value="187"><span class="u">pt · Clarksons</span></div>
+          <div class="idx"><label>환율(USD/KRW)</label><input value="1355"><span class="u">원 · 한국은행</span></div>
+        </div>
+        <div class="upcard">
+          <div class="t"><b>③ 경영실적</b><span class="tagm">예시</span></div>
+          <div class="idx"><label>매출 달성률</label><input value="103"><span class="u">% · 재무</span></div>
+          <div class="idx"><label>영업이익 달성률</label><input value="95"><span class="u">% · 재무</span></div>
+        </div>
+        <div class="upcard">
+          <div class="t"><b>④ 보상경쟁력</b><span class="tagm">설계정본 근거값</span></div>
+          <div class="idx"><label>동종3사 평균 인상률</label><input id="pcPeer" value="2.86"><span class="u">% · 경총(3개년)</span></div>
+          <div class="idx"><label>자사 인상률</label><input value="4.62" readonly><span class="u">% · 기본급 3개년 CAGR</span></div>
+          <div class="idx"><label>= 보상경쟁력 계수</label><input id="pcCoef" value="0.62" readonly><span class="u">= 동종3사 ÷ 자사</span></div>
+        </div>
+      </div>
+      <div class="sep"></div>
+      <div class="rowbtwn" style="flex-wrap:wrap;gap:12px;align-items:flex-end">
+        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+          <div class="idx" style="grid-template-columns:auto 120px;margin:0"><label>기준연도</label>
+            <select id="baseYear"></select></div>
+          <span id="newYearBox" style="display:none;align-items:center;gap:6px">
+            <input id="newYearInput" type="number" min="2000" max="2100" placeholder="예: 2027" style="width:96px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink);font-family:inherit;font-size:13px">
+            <button class="filebtn" id="newYearAdd">추가</button>
+          </span>
+        </div>
+        <button class="filebtn">지표 저장</button>
+      </div>
+    </section>
+
+    <!-- 1-B 연도별 영업이익 (양식 업로드 · ② 방어선=전년 · ④ Funding=당해) -->
+    <section class="card dsec">
+      <div class="stitle"><span class="n">1-B</span><h3>연도별 영업이익</h3><span class="count">② 방어선(전년) · ④ Funding(당해)</span></div>
+      <div class="upgrid">
+        <div class="upcard">
+          <div class="t"><b>연도별 발생 영업이익</b><span class="spill from" id="opStat">선탑재 3개년</span></div>
+          <div class="uprow"><button class="filebtn ghost" id="opForm">현재값(양식) 내려받기</button><label class="filebtn">파일 업로드<input type="file" id="opFile" accept=".csv,.xlsx" hidden></label></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1-C 승진 인원 입력 -->
+    <section class="card dsec">
+      <div class="stitle"><span class="n">1-C</span><h3>승진 인원 입력</h3><span class="count">승격인상·방어선용</span></div>
+      <div class="upgrid">
+        <div class="upcard">
+          <div class="t"><b>A. 확정 명단 업로드</b><span class="spill wait" data-status>미수령</span></div>
+          <div class="m">유원 인사발령·승진 파일을 기존 형식 그대로 업로드</div>
+          <div class="uprow"><label class="filebtn">파일 선택<input type="file" hidden></label><button class="filebtn ghost" id="fMapBtn">매핑·물어보고 기록 예시</button></div>
+        </div>
+        <div class="upcard form">
+          <div class="t"><b>B. 예상 인원 직접 입력</b></div>
+          <div class="m">확정 명단 업로드하지 않을 시 입력</div>
+          <div class="pradd">
+            <select id="prFrom"><option>G1</option><option>G2</option></select>
+            <span>→</span>
+            <select id="prTo"><option selected>G2</option><option>G3</option></select>
+            <input id="prN" type="number" min="1" value="1">
+            <span class="fmeta">명</span>
+            <button class="filebtn" id="prAdd">+ 추가</button>
+          </div>
+          <div id="prList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1-C 직책·호봉 자료 -->
+    <section class="card dsec">
+      <div class="stitle"><span class="n">1-D</span><h3>직책·호봉 자료</h3><span class="count">2종</span></div>
+      <div class="upgrid">
+        <div class="upcard">
+          <div class="t"><b>직책 보임자 명단</b><span class="spill wait" data-status>미수령</span></div>
+          <div class="m">양식을 다운 받은 후 파일 작성후 업로드</div>
+          <div class="uprow"><button class="filebtn ghost" id="fJikForm">빈 양식 내려받기</button><label class="filebtn">수정본 업로드<input type="file" hidden></label></div>
+        </div>
+        <div class="upcard">
+          <div class="t"><b>호봉표</b><span class="spill from">선탑재됨</span></div>
+          <div class="m">직급×호봉 조견표(기본급·직무수당)</div>
+          <div class="uprow"><button class="filebtn ghost" id="fHoForm">현재 호봉표 내려받기</button><label class="filebtn">수정본 업로드<input type="file" hidden></label></div>
+        </div>
+      </div>
+      <div class="sep"></div>
+      <div class="sublabel" style="margin-bottom:2px">업로드 시 뜨는 창 <span class="tagm">물어보고 기록 · 검증</span></div>
+      <div class="uprow"><button class="ghost" id="fFormBtn">급여형태 판별 팝업 예시 보기</button><button class="ghost" id="fValBtn">이상 파일 경고 예시 보기</button></div>
+    </section>
+  </div><!-- /dtab-fin -->
+  <div id="dtab-pb">
+    <!-- 1-A -->
+    <section class="card dsec">
+      <div class="stitle"><span class="n">1-A</span><h3>peer 기업 관리</h3></div>
+      <div class="tblwrap"><table class="tbl2">
+        <thead><tr><th>회사</th><th>상장여부</th><th>밴드사용</th><th>최종 수집</th><th>상태</th></tr></thead>
+        <tbody id="coBody"></tbody>
+      </table></div>
+      <div class="rowbtwn" style="gap:12px;flex-wrap:wrap;align-items:flex-start;justify-content:flex-end;margin-top:12px">
+        <label class="filebtn">크롤 결과 파일 선택<input id="crawlFile" type="file" accept=".csv,.xlsx,.xls" multiple hidden></label>
+      </div>
+    </section>
+
+    <!-- 1-B -->
+    <section class="card dsec">
+      <div class="stitle"><span class="n">1-B</span><h3>유원 자료 업로드</h3><span class="count">4종</span></div>
+      <div class="upgrid">
+        <div class="upcard" data-payroll>
+          <div class="t"><b>급여지급현황</b><span class="spill wait" data-status>미수령</span></div>
+          <div class="m">당해+전년(다년) - 연간 총지급액</div>
+          <div class="uprow"><label class="filebtn">파일 선택<input type="file" accept=".xlsx,.xls,.csv" multiple hidden></label><span class="fmeta">.xlsx · 연도별</span></div>
+        </div>
+        <div class="upcard" data-roster>
+          <div class="t"><b>임직원명부</b><span class="spill wait" data-status>미수령</span></div>
+          <div class="m">부서 · 직종명(사무/생산 구분) · 입사일 포함 (기존 형식)</div>
+          <div class="uprow"><label class="filebtn">파일 선택<input type="file" accept=".xlsx,.xls,.csv" hidden></label><span class="fmeta">.xlsx</span><button class="filebtn ghost" id="previewExc" style="margin-left:auto">예외 인원 확인</button></div>
+        </div>
+        <div class="upcard form">
+          <div class="t"><b>상여지급내역</b><span class="spill wait" data-status>미수령</span></div>
+          <div class="m">사원코드·이름·지급명목·지급월·금액 — 지급명목 자유입력</div>
+          <div class="uprow"><label class="filebtn">파일 선택<input type="file" accept=".csv,.xlsx" hidden></label><button class="filebtn ghost dltpl" data-h="사원코드,이름,지급명목,지급월,금액" data-f="양식_상여지급내역.csv">양식 내려받기</button></div>
+        </div>
+        <div class="upcard form">
+          <div class="t"><b>입퇴사내역</b><span class="spill wait" data-status>미수령</span></div>
+          <div class="m">사원코드·이름·입사일·퇴사일 (그 해 입·퇴사자만)</div>
+          <div class="uprow"><label class="filebtn">파일 선택<input type="file" accept=".csv,.xlsx" hidden></label><button class="filebtn ghost dltpl" data-h="사원코드,이름,입사일,퇴사일" data-f="양식_입퇴사내역.csv">양식 내려받기</button></div>
+        </div>
+      </div>
+      <div class="sep"></div>
+      <div class="rowbtwn" style="align-items:center;gap:10px;flex-wrap:wrap">
+        <div class="sublabel" style="margin:0">파일 검증 <span class="tagm">이상 파일 경고</span></div>
+        <button class="ghost" id="previewVal">이상 파일 경고 예시 보기</button>
+      </div>
+      <div class="sep"></div>
+      <div class="rowbtwn" style="align-items:center;gap:10px;flex-wrap:wrap">
+        <div class="sublabel" style="margin:0">업로드 시 뜨는 창 <span class="tagm">물어보고 기록</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="ghost" id="previewCls">분류 팝업 예시 보기</button>
+          <button class="ghost" id="previewPer">인원 분류 팝업 예시 보기</button>
+          <button class="ghost" id="previewRec">연간 재구성 예시 보기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1-C 매핑 -->
+    <section class="card dsec">
+      <div class="stitle"><span class="n">1-C</span><h3>매핑 — 직군 · 직급</h3><span class="count">현재 안(3단) 조정</span></div>
+      <div class="sublabel">직군 매핑 <span class="tagm">→ 3분(사무/기술/현장)</span></div>
+      <div class="mapwrap">
+        <div><div class="maph">직군 · 시장 (사람인 직군 → 3분)</div><div class="scroll" id="mapJgMkt"></div></div>
+        <div><div class="maph">직군 · 유원 (부서 → 3분)</div><div class="scroll" id="mapJgUw"></div></div>
+        <div><div class="maph">직급 · 시장 (사람인 → 등급)</div><div class="scroll" id="mapLv"></div></div>
+        <div><div class="maph">직급 · 유원 (직급 → 등급)</div><div class="scroll" id="mapLvUw"></div></div>
+      </div>
+      <div class="uprow" style="margin-top:10px;gap:8px;align-items:center">
+        <button class="filebtn" id="saveMap">현재 안 매핑 저장</button>
+      </div>
+      <div class="sublabel" style="margin-top:16px">등급 틀 교체 <span class="tagm">3단 → 4 / 6단</span></div>
+      <div class="uprow" style="flex-wrap:wrap;gap:8px">
+        <button class="filebtn ghost" id="dlJikgun">직군매핑 내려받기</button><button class="filebtn ghost" id="dlJikgeup">직급매핑 내려받기</button><label class="filebtn">수정본 업로드<input type="file" accept=".csv" multiple hidden></label>
+      </div>
+    </section>
+  </div><!-- /dtab-pb -->
+  <div id="dtab-perf" hidden>
+    <!-- 4-A 성과급 데이터 -->
+    <section class="card dsec">
+      <div class="stitle"><span class="n">4-A</span><h3>성과급 데이터</h3><span class="count">Funding · 업적등급 · SR</span></div>
+      <div class="upgrid">
+        <div class="upcard">
+          <div class="t"><b>업적등급 파일</b><span class="spill off" id="gGradeStat">미수령 → 전원 B</span></div>
+          <div class="m">양식을 내려받아 작성한 후 업로드해주세요</div>
+          <div class="uprow">
+            <button class="filebtn ghost" id="gGradeForm">빈 양식 내려받기</button>
+            <label class="filebtn">파일 업로드<input type="file" id="gGradeFile" hidden></label>
+            <button class="filebtn ghost" id="gGradeClear" hidden>빈 모드로 되돌리기</button>
+          </div>
+        </div>
+        <div class="upcard">
+          <div class="t"><b>SR 명단 파일</b><span class="spill on" id="gSRStat">수령 · 예시 16명</span></div>
+          <div class="m">양식을 내려받아 작성한 후 업로드해주세요</div>
+          <div class="uprow">
+            <button class="filebtn ghost" id="gSRForm">빈 양식 내려받기</button>
+            <label class="filebtn">파일 업로드<input type="file" id="gSRFile" hidden></label>
+            <button class="filebtn ghost" id="gSRClear">명단 없음으로</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div><!-- /dtab-perf -->
+  </div>
+
+  <!-- ===== Pay Band (① 결과·시뮬) ===== -->
+  <div class="page" id="f-page-payband" hidden>
+    <div class="tabs" id="pbTrackTabs">
+      <button class="tab on" data-track="office">사무</button>
+      <button class="tab" data-track="tech">기술</button>
+    </div>
+
+    <section class="efx">
+      <div class="kpi4">
+        <div class="kcard">
+          <div class="khead"><span class="knum">1</span><span class="ktitle">손익 예측</span></div>
+          <div class="kbody split">
+            <div class="kline"><span class="rl">매출액</span><span class="ka">10%</span><span class="kd">▲</span></div>
+            <div class="kline"><span class="rl">판관비</span><span class="ka">8%</span><span class="kd">▲</span></div>
+            <div class="kline"><span class="rl">영업외 손익</span><span class="ka">5%</span><span class="kd">▲</span></div>
+          </div>
+        </div>
+        <div class="kcard">
+          <div class="khead"><span class="knum">2</span><span class="ktitle">시장 보상 수준 catch-up</span></div>
+          <div class="kbody split">
+            <div class="kline"><span class="rl">사무</span><span class="kb" id="c2ob">0.78</span><span class="karr">→</span><span class="ka" id="c2oa">0.82</span><span class="kd" id="c2od">▲&nbsp;0.04</span></div>
+            <div class="kline"><span class="rl">기술</span><span class="kb" id="c2tb">0.62</span><span class="karr">→</span><span class="ka" id="c2ta">0.66</span><span class="kd" id="c2td">▲&nbsp;0.04</span></div>
+          </div>
+        </div>
+        <div class="kcard">
+          <div class="khead"><span class="knum">3</span><span class="ktitle">저몰입자 감소</span></div>
+          <div class="kbody">
+            <div class="kcap">저몰입형 · 조용한 사직</div>
+            <div class="khero"><span class="kb">20명</span><span class="karr">→</span><span class="ka">14<span class="u">명</span></span><span class="kd">▼&nbsp;6명</span></div>
+          </div>
+        </div>
+        <div class="kcard">
+          <div class="khead"><span class="knum">4</span><span class="ktitle">평가 인상 변별력</span></div>
+          <div class="kbody">
+            <div class="khero"><span class="kb" id="c4b">0.0%p</span><span class="karr">→</span><span class="ka" id="c4a">4.0<span class="u">%p</span></span><span class="kd" id="c4d">▲&nbsp;4.0%p</span></div>
+          </div>
+        </div>
+        <div class="kcard">
+          <div class="khead"><span class="knum">5</span><span class="ktitle">직급별 보상 변별력</span></div>
+          <div class="kbody split">
+            <div class="kline"><span class="rl">G1→G2</span><span class="kb" id="c5ab">19.5</span><span class="karr">→</span><span class="ka" id="c5aa">20.8</span><span class="kd" id="c5ad">▲&nbsp;1.3</span></div>
+            <div class="kline"><span class="rl">G2→G3</span><span class="kb" id="c5bb">17.0</span><span class="karr">→</span><span class="ka" id="c5ba">17.8</span><span class="kd" id="c5bd">▲&nbsp;0.8</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="app">
+      <div class="leftcol">
+      <aside class="panel">
+        <h2>정책 파라미터</h2>
+        <div class="fld"><div class="rowbtwn"><label style="margin:0">직급 통합</label><div class="ro" style="padding:5px 10px">3단계</div></div></div>
+        <div class="sep"></div>
+        <div class="fld"><label>목표 %ile · 셀별</label><div class="grid15" id="grid"></div></div>
+        <div class="fld"><div class="rowbtwn"><label style="margin:0">목표 %ile · 일괄</label><span class="val" id="glV"></span></div>
+          <input type="range" id="glob" min="25" max="90" step="1" value="50"></div>
+        <div class="sep"></div>
+        <div class="fld"><label>Progression 적용모드</label>
+          <select id="progMode"><option value="산출">산출 (1단계만)</option><option value="정책">정책 (2단계 재계산)</option></select></div>
+        <div id="progBox" style="display:none">
+          <div class="fld"><label>앵커 직급</label>
+            <select id="anchor"><option value="하">G1</option><option value="중" selected>G2</option><option value="상">G3</option></select></div>
+          <div class="fld"><div class="rowbtwn"><label style="margin:0">직급 간격 목표 %</label><span class="val" id="pgV">12%</span></div>
+            <input type="range" id="pgVal" min="8" max="40" step="1" value="12"></div>
+        </div>
+      </aside>
+      </div>
+
+      <main class="results">
+        <section class="card">
+          <div class="rowbtwn" style="margin-bottom:8px"><h3 style="margin:0">밴드 차트</h3><button class="ghost" id="openTbl" style="padding:6px 14px">밴드 상세 ▸</button></div>
+          <div class="sep"></div>
+          <div id="pbChart"></div>
+          <div class="legend">
+            <span><span class="swatch" style="background:var(--accent-soft);border:1px solid var(--accent)"></span> 밴드(Min–Max)</span>
+            <span><span class="dline"></span> Midpoint</span>
+            <span><span class="swatch" style="border:1.5px dashed var(--muted);background:none"></span> 1단계 밴드(정책 전)</span>
+            <span><span class="swatch" style="background:rgb(var(--crit));border-radius:50%"></span> 밴드 미달</span>
+            <span><span class="swatch" style="background:rgb(var(--warn));border-radius:50%"></span> 하(midpoint 미만)</span>
+            <span><span class="swatch" style="background:rgb(var(--ok));border-radius:50%"></span> 상(midpoint 이상)</span>
+            <span><span class="swatch" style="background:rgb(var(--purple));border-radius:50%"></span> 밴드 초과</span>
+          </div>
+        </section>
+
+        <div class="two">
+          <section class="card"><h3>진단 히트맵</h3><div class="sep" style="margin:6px 0 8px"></div><div class="heat" id="heat"></div>
+            <div class="legend">
+              <span><span class="swatch" style="background:rgba(var(--crit),.7)"></span> 밴드 미달</span>
+              <span><span class="swatch" style="background:rgba(var(--warn),.6)"></span> 하</span>
+              <span><span class="swatch" style="background:rgba(var(--ok),.5)"></span> 상</span>
+              <span><span class="swatch" style="background:rgba(var(--purple),.6)"></span> 밴드 초과</span>
+            </div></section>
+          <section class="card distcard"><h3>밴드위치 분포</h3><div class="sep" style="margin-top:6px"></div><div class="dist" id="pbDist"></div></section>
+        </div>
+
+      </main>
+    </div>
+  </div>
+  <!-- ===================== 3 재원 결과·시뮬 ===================== -->
+  <div class="page" id="f-page-result" hidden>
+    <!-- 전 탭 상단 전사 요약 바 (이예슬 ⑩) -->
+    <div id="fSummary" style="display:flex;gap:12px;flex-wrap:wrap;margin:0 0 8px;padding:12px 16px;background:var(--card,#f7f7f9);border:1px solid var(--line,#e5e5e5);border-radius:10px"></div>
+
+    <div class="app">
+      <div class="leftcol">
+      <aside class="panel">
+        <h2>정책 파라미터</h2>
+        <div class="fld"><div class="rowbtwn"><label style="margin:0">적정인상률 (채택)</label><span class="val" id="pIrateV">4.62%</span></div>
+          <input type="range" id="pIrate" min="0.5" max="8" step="0.01" value="4.62"></div>
+        <div class="sep"></div>
+        <div class="fld"><label>영업이익 방어선</label>
+          <div class="dfld" style="margin:4px 0 0 4px;padding-left:10px;border-left:2px solid var(--line)">
+            <div class="idx" style="margin-bottom:0"><label>방어선 k</label><input id="pDefK" type="number" value="70" step="1"><span class="u">%</span></div>
+          </div>
+        </div>
+      </aside>
+      <aside class="panel">
+        <h2>재원 · 최적화</h2>
+      <div class="fld">
+        <div class="rowbtwn"><label style="margin:0">승격인상률</label><span class="val" id="pgRateV">6.00%</span></div>
+        <input type="range" id="pgSlider" min="0" max="12.78" step="0.1" value="6">
+      </div>
+      <div class="fld">
+        <div class="rowbtwn"><label style="margin:0">기본인상률 n</label><span class="val" id="nV">—</span></div>
+        <input type="range" id="nSlider" min="0" max="100" step="1" value="0">
+      </div>
+
+      <div class="optbox">
+        <div class="ot">재원 배분 최적값</div>
+        <table class="rtbl">
+          <thead><tr><th></th><th>최적</th><th>조정값</th><th>비중</th></tr></thead>
+          <tbody>
+            <tr><td>승격인상률</td><td class="opt" id="oP">6.00%</td><td id="cP">—</td><td id="wP">—</td></tr>
+            <tr><td>기본인상 n</td><td class="opt" id="oN">—</td><td id="cN">—</td><td id="wN">—</td></tr>
+            <tr><td>기준율 r <span style="color:var(--faint);font-weight:400">·B·z1.0</span></td><td class="opt" id="oR">—</td><td id="cR">—</td><td id="wR">—</td></tr>
+            <tr><td>green 인원</td><td class="opt" id="oG">—</td><td id="cG">—</td><td></td></tr>
+          </tbody>
+        </table>
+        <p class="ffoot">개인 인상재원 <b id="fShare">—</b> = 기본 <b id="fBase">—</b> + 평가 <b id="fEval">—</b>억</p>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="fld"><label>목표%ile · 셀별</label><div class="grid15" id="grid3"></div></div>
+      <button class="ghost" onclick="document.getElementById('gridModal').style.display='flex'" style="width:100%;margin-top:4px;padding:7px 12px">등급 × zone 인상률 Grid ▸</button>
+      </aside>
+      </div>
+
+      <div class="results">
+        <!-- 결론 카드 (그래서 얼마) -->
+        <section class="card" id="fConcl"></section>
+      <section class="card">
+        <h3 style="margin:0 0 8px">배분 후 개인 위치</h3>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+          <div class="tabs" id="trackTabs" style="margin-bottom:0;flex:0 0 auto">
+            <button class="tab on" data-track="office">사무 <span class="num" id="nOffice" style="font-size:11px">—</span></button>
+            <button class="tab" data-track="tech">기술 <span class="num" id="nTech" style="font-size:11px">—</span></button>
+          </div>
+          <div class="srch" style="margin:0 0 0 auto;flex:0 0 auto;flex-wrap:nowrap">
+            <input id="srchIn" placeholder="개인 검색…" autocomplete="off" style="min-width:140px">
+            <span class="hit" id="srchHit"></span>
+          </div>
+        </div>
+        <div id="chart"></div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px">
+        <div class="legend" style="flex:1 1 auto">
+          <span><span class="swatch" style="background:var(--accent-soft);border:1px solid var(--accent)"></span> 밴드(Min–Max)</span>
+          <span><span class="dline"></span> Midpoint</span>
+          <span><span class="swatch" style="background:rgb(var(--crit));border-radius:50%"></span> 밴드 미달</span>
+          <span><span class="swatch" style="background:rgb(var(--warn));border-radius:50%"></span> 하(midpoint 미만)</span>
+          <span><span class="swatch" style="background:rgb(var(--ok));border-radius:50%"></span> 상(midpoint 이상)</span>
+          <span><span class="swatch" style="background:rgb(var(--purple));border-radius:50%"></span> 밴드 초과</span>
+        </div>
+          <button class="ghost" onclick="document.getElementById('tblModal').style.display='flex'" style="padding:6px 12px;flex:0 0 auto;white-space:nowrap;margin-bottom:2px">개인별 배분표 ▸</button>
+        </div>
+      </section>
+
+      <section class="card" id="distCard">
+        <h3>등급 · zone 분포</h3>
+        <div class="dist" id="dist"></div>
+      </section>
+
+      <!-- 등급 × zone 인상률 Grid (팝업 · 재원·최적화 아래 버튼에서 열림) -->
+      <div class="modal-bg" id="gridModal" style="display:none">
+        <div class="modal" style="max-width:560px">
+          <h3>등급 × zone 인상률 Grid</h3>
+          <div class="dtwrap"><table class="dt" id="gridTbl" style="min-width:0"></table></div>
+          <div class="modal-foot"><button onclick="document.getElementById('gridModal').style.display='none'">닫기</button></div>
+        </div>
+      </div>
+
+      <!-- 개인별 배분 표 (팝업 · Pay Band 카드 버튼에서 열림) -->
+      <div class="modal-bg" id="tblModal" style="display:none">
+        <div class="modal" style="max-width:900px">
+          <h3>개인별 배분 표</h3>
+          <div class="dtwrap"><table class="dt" id="tbl"></table></div>
+          <div class="modal-foot"><button onclick="document.getElementById('tblModal').style.display='none'">닫기</button></div>
+        </div>
+      </div>
+
+
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="f-page-perf" hidden>
+    <!-- 전사 총보상 종합 요약 바 (최종목업 재원배분 fSummary 양식·최상단 전체폭) -->
+    <div id="gSummary" style="display:flex;gap:12px;flex-wrap:wrap;margin:0 0 8px;padding:12px 16px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px"></div>
+
+    <div class="app">
+      <div class="leftcol">
+      <aside class="panel">
+        <h2>정책 파라미터</h2>
+        <div class="fld"><div class="rowbtwn"><label style="margin:0">성과급 재원 Cap</label><span class="val" id="gCapV">12.5%</span></div>
+          <input type="range" id="gCap" min="10" max="15" step="0.5" value="12.5"></div>
+        <div class="optbox" style="margin-top:12px">
+          <div class="ot">성과급 재원</div>
+          <table class="rtbl">
+            <tbody>
+              <tr><td>발생 재원 <span style="color:var(--faint);font-weight:400">· 영업이익×k</span></td><td class="opt" id="oFundRaw">—</td></tr>
+              <tr><td>Cap 상한 <span style="color:var(--faint);font-weight:400">· 기본연봉총액×Cap%</span></td><td class="opt" id="oCap">—</td></tr>
+              <tr><td>= Funding</td><td class="opt" id="oFund">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </aside>
+      </div>
+      <div class="results">
+
+    <!-- 재원 흐름 + Pay Mix (한 줄) -->
+    <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:4px">
+      <section class="card" style="width:fit-content">
+        <h3>성과급 재원</h3>
+        <div class="kpi" style="margin-top:14px">
+          <div class="k hero"><div class="lab">Funding (× k)</div><div class="v" id="rFund">–</div></div>
+          <div class="k"><div class="lab">− SR 재원</div><div class="v" id="rSR">–</div></div>
+          <div class="k hero"><div class="lab">= 전사 성과급</div><div class="v" id="rTS">–</div></div>
+        </div>
+        <div id="rSRnote"></div>
+      </section>
+
+      <!-- Pay Mix -->
+      <section class="card" style="flex:1;min-width:340px;padding-bottom:11px;align-self:stretch">
+        <h3>Pay Mix (고정급 : 변동급)</h3>
+        <div id="gPmBody" style="margin-top:6px"></div>
+        <div class="legend" style="margin-top:6px;font-size:10.5px;gap:10px"><span><i class="swatch" style="background:rgba(90,110,200,.55)"></i>고정급 (기본연봉+직책수당)</span><span><i class="swatch" style="background:rgba(44,146,102,.6)"></i>변동급 (성과급+SR)</span></div>
+      </section>
+    </div>
+
+        <!-- 개인 총보상 뷰 (드릴다운: 전사 → 밴드 → 개인) -->
+        <section class="card" id="gTcCard">
+          <h3>개인 총보상 뷰</h3>
+          <div class="crumbs" id="gCrumbs" style="margin-top:14px"></div>
+
+          <!-- Level A: 밴드(직군×직급) 요약 -->
+          <div id="gLvlA">
+            <div class="tblwrap"><table>
+              <thead><tr><th class="l">직군·직급 (밴드)</th><th>인원</th><th>평균 기본연봉</th><th>평균 성과급</th><th>평균 총보상</th><th></th></tr></thead>
+              <tbody id="gLvlABody"></tbody>
+            </table></div>
+          </div>
+
+          <!-- Level B: 개인 목록 -->
+          <div id="gLvlB" hidden>
+            <div class="tblwrap"><table>
+              <thead><tr><th class="l">사원 (예시)</th><th class="l">직군</th><th class="l">스킬</th><th class="l">몰입</th><th class="l">평가등급</th><th>기본연봉</th><th>개인 성과급</th><th>총보상</th><th>시장대비%ile</th><th>band내위치%ile</th><th></th></tr></thead>
+              <tbody id="gLvlBBody"></tbody>
+            </table></div>
+          </div>
+
+          <!-- Level C: 개인 총보상 카드 -->
+          <div id="gLvlC" hidden>
+            <div class="tcard">
+              <div id="gPctWrap" style="display:flex;flex-direction:column"></div>
+              <div>
+                <div class="stackrow" style="margin-bottom:12px"><span>총보상 구성</span><div class="stack" id="gTotStack"></div><span class="pmpct" id="gTotStackPct"></span></div>
+                <div class="tblwrap"><table>
+                  <thead><tr><th class="l">항목</th><th>금액(만원)</th><th>비중</th></tr></thead>
+                  <tbody id="gTotBody"></tbody>
+                </table></div>
+                <div class="legend"><span><i class="swatch s1"></i>고정급</span><span><i class="swatch s2"></i>변동급</span><span><i class="swatch s3"></i>법정변동</span><span><i class="swatch s4"></i>현행 유지(회색)</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== 급여형태 판별 모달 (§4-2) ===== -->
+<div class="modal-bg" id="fFormModal" style="display:none">
+  <div class="modal">
+    <h3>급여형태 판별 <span class="badge">예시</span></h3>
+    <div class="msub">급여파일에 <b>급여형태(시급/월급) 컬럼이 없어</b> 직급으로 대체 판별했습니다. 새로 감지된 인원의 급여형태를 확인해 주세요. 확정하면 인원예외에 기록돼 다음부턴 자동 적용됩니다. <b>현장 고정OT(35h)는 월급 전환자에게만</b> 붙습니다.</div>
+    <div class="clsrow">
+      <div class="cn">신규 현장 인원 · 반장</div>
+      <div class="classify">
+        <label><input type="radio" name="ff1" checked> 월급제 (고정OT 35h)</label>
+        <label><input type="radio" name="ff1"> 시급제 (고정OT 0)</label>
+      </div>
+    </div>
+    <div class="clsrow">
+      <div class="cn">신규 현장 인원 · 사원</div>
+      <div class="classify">
+        <label><input type="radio" name="ff2"> 월급제 (고정OT 35h)</label>
+        <label><input type="radio" name="ff2" checked> 시급제 (고정OT 0)</label>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="ghost" onclick="document.getElementById('fFormModal').style.display='none'">취소</button><button onclick="document.getElementById('fFormModal').style.display='none'">기록하고 적용</button></div>
+  </div>
+</div>
+
+<!-- ===== 승진 명단 컬럼 매핑 모달 (§6-4 A · 어댑터) ===== -->
+<div class="modal-bg" id="fMapModal" style="display:none">
+  <div class="modal">
+    <h3>컬럼 매핑 · 물어보고 기록 <span class="badge">예시</span></h3>
+    <div class="msub">올린 <b>인사발령 파일의 컬럼</b>을 표준 항목에 맞춥니다. 자동으로 알아본 건 매핑해 두고, <b>못 알아본 컬럼만</b> 지정하면 됩니다. 저장하면 다음부터 같은 형식은 자동 적용됩니다.</div>
+    <div class="clsrow"><div class="cn">사번</div>
+      <div style="margin-top:8px"><select><option selected>사원코드</option><option>승진 전 등급</option><option>승진 후 등급</option><option>사용 안 함</option></select></div></div>
+    <div class="clsrow"><div class="cn">현직급</div>
+      <div style="margin-top:8px"><select><option>사원코드</option><option selected>승진 전 등급</option><option>승진 후 등급</option><option>사용 안 함</option></select></div></div>
+    <div class="clsrow"><div class="cn">발령직급</div>
+      <div style="margin-top:8px"><select><option>사원코드</option><option>승진 전 등급</option><option selected>승진 후 등급</option><option>사용 안 함</option></select></div></div>
+    <div class="clsrow"><div class="cn">발령구분</div>
+      <div style="margin-top:8px"><select><option value="" selected>지정하세요…</option><option>사원코드</option><option>승진 전 등급</option><option>승진 후 등급</option><option>사용 안 함</option></select></div></div>
+    <div class="modal-foot"><button class="ghost" onclick="document.getElementById('fMapModal').style.display='none'">취소</button><button onclick="document.getElementById('fMapModal').style.display='none'">매핑 저장</button></div>
+  </div>
+</div>
+
+<!-- ===== 이상 파일 경고 모달 (①§3-4 준용) ===== -->
+<div class="modal-bg" id="fValModal" style="display:none">
+  <div class="modal">
+    <h3>이상 파일 경고 <span class="badge">예시</span></h3>
+    <div class="msub">업로드한 파일을 3가지로 검사합니다. 이상이 있으면 <b>적재를 멈추고</b> 알립니다 — 잘못된 파일이 조용히 계산에 섞이는 것을 막습니다. 〈①개발요청서 §3-4 준용〉</div>
+    <div class="clsrow"><div class="cn">✓ 읽기 가능</div></div>
+    <div class="clsrow"><div class="cn">⚠ 필수 컬럼 누락</div></div>
+    <div class="clsrow"><div class="cn">⚠ 종류 오배치</div></div>
+    <div class="modal-foot"><button class="ghost" onclick="document.getElementById('fValModal').style.display='none'">닫기</button></div>
+  </div>
+</div>
+
+<!-- ===== 적정인상률 산정 모달 (§5 · 결론카드 「적용 인상률」 클릭 시) ===== -->
+<div class="modal-bg" id="fRateModal" style="display:none">
+  <div class="modal" style="max-width:640px">
+    <h3>적정인상률 산정 <span class="count" style="margin-left:6px">§5</span></h3>
+    <div class="tblwrap"><table>
+      <thead><tr><th class="l">계수</th><th>값</th><th class="l">비고</th></tr></thead>
+      <tbody>
+        <tr><td class="l">① 대내경제생산성</td><td class="num" id="cEconV">4.8%</td><td class="l gray">= 성장률+CPI−취업자 (1-A ① 입력에서 산출)</td></tr>
+        <tr><td class="l">② 대외환경</td><td class="num">미정</td><td class="l gray">구간표 미정(§5-2) · 입력해도 계수 미산출(빈 모드)</td></tr>
+        <tr><td class="l">③ 경영실적</td><td class="num">미정</td><td class="l gray">매출계수×영업이익계수·구간표 미정(빈 모드)</td></tr>
+        <tr><td class="l">④ 보상경쟁력</td><td class="num" id="cCompV">0.62</td><td class="l gray" id="cCompNote">= 동종3사 2.86 ÷ 자사 4.62</td></tr>
+        <tr class="total"><td class="l">규율선 (설계정본 산식값)</td><td class="num">3.20%</td><td class="l">하한 · 설계정본 given(구간표 미정이라 위 계수로 재계산 아님)</td></tr>
+        <tr><td class="l">채택값 <span class="gray">· 슬라이더 입력</span></td><td class="num" id="cIrate"><b>4.62%</b></td><td class="l gray">현행 수준 유지(3개년 기본급 CAGR)</td></tr>
+        <tr class="total"><td class="l"><b>적용 적정인상률</b></td><td class="num em" id="cApplied"><b>4.62%</b></td><td class="l"><span id="cGuard">채택 ≥ 규율선 → 채택값 적용</span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="modal-foot"><button onclick="document.getElementById('fRateModal').style.display='none'">닫기</button></div>
+  </div>
+</div>
+
+<!-- ===== 재원 흐름표 모달 (§9-1·§6-10 · 결론카드 「총 인상재원 A」 클릭 시) ===== -->
+<div class="modal-bg" id="fFlowModal" style="display:none">
+  <div class="modal" style="max-width:860px">
+    <h3>재원 흐름표 <span class="count" style="margin-left:6px">§9-1 · §6-10</span></h3>
+    <div class="kpi">
+      <div class="k"><div class="lab">총 가용재원 A</div><div class="v" id="kA">–</div></div>
+      <div class="k hero"><div class="lab">개인 인상재원 (1~5년차)</div><div class="v" id="kEval">–</div></div>
+      <div class="k"><div class="lab">개인 인상재원 (6년차~)</div><div class="v" id="kEval6">–</div></div>
+    </div>
+    <div class="tblwrap"><table class="flowt">
+      <thead><tr><th class="l">구간</th><th class="em">A 총가용</th><th>−POL</th><th>−직책</th><th>=인상가능</th><th>−승격</th><th class="em">=개인 인상재원</th><th>base 대비</th></tr></thead>
+      <tbody id="flowBody"></tbody>
+    </table></div>
+    <div class="modal-foot"><button onclick="document.getElementById('fFlowModal').style.display='none'">닫기</button></div>
+  </div>
+</div>
+
+<!-- ===== 영업이익 방어선 모달 (§7-1 · 결론카드 「영업이익 방어선」 클릭 시) ===== -->
+<div class="modal-bg" id="fDefModal" style="display:none">
+  <div class="modal" style="max-width:640px">
+    <div id="fDefOp"></div>
+    <div class="modal-foot"><button onclick="document.getElementById('fDefModal').style.display='none'">닫기</button></div>
+  </div>
+</div>
+
+<!-- ===== 승격 인원 방어선 모달 (§7-2 · 결론카드 「승격 인원 방어선」 클릭 시) ===== -->
+<div class="modal-bg" id="fPromoModal" style="display:none">
+  <div class="modal" style="max-width:640px">
+    <h3>승격 인원 방어선 <span class="count" style="margin-left:6px">§7-2 · §2-10</span></h3>
+    <div id="defBody"></div>
+    <div class="modal-foot"><button onclick="document.getElementById('fPromoModal').style.display='none'">닫기</button></div>
+  </div>
+</div>
+
+<!-- ===== 드릴다운 모달 (재원 분해 · 결론카드 「기본연봉총액」 클릭 시) ===== -->
+<div class="modal-bg" id="fDrillModal" style="display:none">
+  <div class="modal" style="max-width:640px">
+    <h3>재원 분해 (드릴다운) <span class="count" style="margin-left:6px">이예슬 ⑩</span></h3>
+    <div id="fDrill"></div>
+    <div class="modal-foot"><button onclick="document.getElementById('fDrillModal').style.display='none'">닫기</button></div>
+  </div>
+</div>
+
+<!-- ===== ① 데이터설정 모달 6종 ===== -->
+<div class="modal-bg" id="clsModal" style="display:none">
+  <div class="modal">
+    <h3>새 급여 항목 분류 <span class="badge">예시</span></h3>
+    <div class="msub">급여파일에 분류표에 없는 컬럼 <b id="clsCount">2</b>개가 감지됐습니다. 각각 <b>기본연봉 포함 / 제외</b>를 정하면 분류표에 기록돼 다음부터 자동 적용됩니다.</div>
+    <div id="clsList"></div>
+    <div class="modal-foot"><button class="ghost" id="clsCancel">취소</button><button id="clsSave" disabled>분류 저장</button></div>
+  </div>
+</div>
+<div class="modal-bg" id="perModal" style="display:none">
+  <div class="modal">
+    <h3>인원 직군 분류 <span class="badge">예시</span></h3>
+    <div class="msub"><b>임직원명부</b>를 올리면, 부서표기가 실소속과 다를 수 있는 <b>[확인필요] 인원(임원)</b>이 감지됩니다. 각각 <b>사무/기술/현장</b>을 지정하면 인원예외.csv(사원코드 기준)에 기록됩니다. (AS팀은 §6-1 "전원 사무" 자동이라 안 뜸)</div>
+    <div id="perList"></div>
+    <div class="modal-foot"><button class="ghost" id="perCancel">취소</button><button id="perSave" disabled>분류 저장</button></div>
+  </div>
+</div>
+<div class="modal-bg" id="valModal" style="display:none">
+  <div class="modal">
+    <h3>이상 파일 경고 <span class="badge">예시</span></h3>
+    <div class="msub">업로드 파일이 검증을 통과하지 못하면 <b>적재를 중단</b>하고 아래와 같은 경고를 띄웁니다(§3-4). 파일을 확인해 다시 올리면 됩니다.</div>
+    <div class="valrow">⚠ <b>이 파일은 급여지급현황이 아닌 것 같습니다</b> — 필수 컬럼(사원코드·부서·직급명)이 없습니다.</div>
+    <div class="valrow">⚠ <b>파일을 읽을 수 없습니다</b> — 형식(xlsx/csv)·손상 여부를 확인하세요.</div>
+    <div class="valrow">⚠ <b>빈 파일</b> — 데이터 행이 0건입니다.</div>
+    <div class="valrow">⚠ <b>상여 합계 불일치</b> — 상여지급내역 양식과 급여파일 상여금 합계가 5% 넘게 차이납니다. 확인 후 다시 올리세요.</div>
+    <div class="modal-foot"><button id="valOk">확인</button></div>
+  </div>
+</div>
+<div class="modal-bg" id="recModal" style="display:none">
+  <div class="modal">
+    <h3>연간 재구성 <span class="badge">예시</span></h3>
+    <div class="msub"><b>급여파일이 연중 일부(예: 5개월치)만</b> 들어와 1년치로 환산이 필요할 때 뜹니다. <b>공식으로 추정하지 않고</b>, 남은 기간 가정을 아는 사람이 직접 입력합니다(2026-06-01 인상은 1~5월로 알 수 없음). 입력값은 실행정보에 기록됩니다.</div>
+    <div class="rgrid">
+      <div class="fld2"><label>대상 연도</label><div class="ro">2026 · 실제 1~5월 (남은 7개월 입력 필요)</div></div>
+      <div class="fld2"><label>남은 기간 급여(6~12월)</label>
+        <select id="recPay"><option>연봉테이블(6월 인상) 적용</option><option>일괄 인상률 입력</option><option>동결(1~5월 월액 유지)</option></select></div>
+      <div class="fld2" id="recRateBox" style="display:none"><label>일괄 인상률 (%)</label><input class="ci2" id="recRate" type="number" value="0" min="0" step="0.1"></div>
+      <div class="fld2"><label>남은 기간 상여 <span class="mk2">· ×12/N 금지</span></label>
+        <select id="recBonus"><option>상여지급내역 양식대로(예정분 포함)</option><option>없음</option><option>직접 금액 입력</option></select></div>
+      <div class="fld2" id="recBonusBox" style="display:none"><label>상여 예정 금액(만원)</label><input class="ci2" id="recBonusAmt" type="number" value="0" min="0"></div>
+    </div>
+    <div class="modal-foot"><button class="ghost" id="recCancel">취소</button><button id="recSave">적용</button></div>
+  </div>
+</div>
+<div class="modal-bg" id="excModal" style="display:none">
+  <div class="modal">
+    <h3>예외 인원 확인 <span class="badge">예시</span></h3>
+    <div class="msub"><b>임직원명부</b>로 확정된 인원예외(직군 개별 지정 임원)와 진단 제외 규칙을 사원코드 기준으로 모아 봅니다. 신규 지정은 명부 업로드 시 뜨는 <b>인원 분류 팝업</b>에서 하고, 여기선 결과만 조회합니다.</div>
+    <div class="tblwrap"><table class="tbl2">
+      <thead><tr><th>대상</th><th>사유</th><th>처리</th></tr></thead>
+      <tbody>
+        <tr><td>대표이사 · 부사장</td><td>최고경영진</td><td><span class="dot n"></span>진단 제외</td></tr>
+        <tr><td>임원(이성일·송경의 등)</td><td>부서표기≠실소속 · 개인별 확인</td><td><span class="dot g"></span>직군 개별 지정</td></tr>
+        <tr><td>외국인 · 계열사</td><td>YWENG / 마린 등</td><td><span class="dot n"></span>진단 제외</td></tr>
+      </tbody>
+    </table></div>
+    <div class="uprow" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="filebtn ghost" id="dlExc">인원예외 내려받기</button><label class="filebtn">수정본 업로드<input type="file" accept=".csv" hidden></label></div>
+    <div class="modal-foot"><button id="excOk">닫기</button></div>
+  </div>
+</div>
+<div class="modal-bg" id="nameModal" style="display:none">
+  <div class="modal">
+    <h3>회사명 대조 <span class="badge">예시</span></h3>
+    <div class="msub">업로드한 크롤 결과는 사람인 코드가 없어 <b>회사명</b>으로 매칭합니다. 정확히 일치하지 않는 건이 있으면 별칭 매핑 또는 신규 추가. <b>신규 추가 시 크롤에 없는 상장여부를 함께 확인</b>해 저장합니다(별칭은 기존 회사 값 승계 · 한 번 넣으면 다음부턴 자동).</div>
+    <div id="nameList"></div>
+    <div class="modal-foot"><button class="ghost" id="nameCancel">취소</button><button id="nameSave" disabled>대조 저장</button></div>
+  </div>
+</div>
+
+
+<!-- ===== ① Pay Band 셀별표 모달 ===== -->
+<div class="modal-bg" id="pbTblModal" style="display:none">
+  <div class="modal" style="max-width:1080px">
+    <h3>셀별 표</h3>
+    <div class="tblwrap"><table id="pbTbl"></table></div>
+    <div class="modal-foot"><button id="pbTblOk">닫기</button></div>
+  </div>
+</div>
+
+<script>
+/* ===== 내비 · 테마 ===== */
+const F_PAGES=["input","payband","result","perf"];
+document.querySelectorAll('.rail .nav').forEach(b=>b.addEventListener('click',()=>{
+  const p=b.dataset.p;
+  document.querySelectorAll('.rail .nav').forEach(n=>n.classList.toggle('on',n===b));
+  F_PAGES.forEach(pg=>document.getElementById('f-page-'+pg).hidden=(pg!==p));
+  window.scrollTo(0,0);
+}));
+document.getElementById('theme').addEventListener('click',()=>{
+  const r=document.documentElement;
+  const cur=r.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+  r.setAttribute('data-theme',cur==='dark'?'light':'dark');
+});
+/* fToResult 버튼(데이터·지표 헤더) 제거 (0809) */
+document.getElementById('fFormBtn').addEventListener('click',()=>document.getElementById('fFormModal').style.display='flex');
+document.getElementById('fMapBtn').addEventListener('click',()=>document.getElementById('fMapModal').style.display='flex');
+document.getElementById('fValBtn').addEventListener('click',()=>document.getElementById('fValModal').style.display='flex');
+// 양식/현재값 내려받기 (CSV blob · ① 양식 다운로드 패턴)
+function fDownload(name,rows){const csv=rows.map(r=>r.join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();URL.revokeObjectURL(a.href);}
+document.getElementById('fJikForm').addEventListener('click',()=>fDownload('직책보임자명단_양식.csv',[['사원코드','이름','직책','임원여부']]));
+document.getElementById('fHoForm').addEventListener('click',()=>fDownload('호봉표_현재값.csv',[['직급','호봉','기본급','직무수당'],['사원',1,2187000,40000],['계장',1,2187000,100000],['대리',1,2267000,200000],['과장',1,2347000,300000],['차장',1,2427000,500000],['부장',1,2507000,700000]]));
+// 1-A 지표 입력 → 계수 실시간 산출 → 1-A 카드 + [2] 적정인상률 표 동기화
+//  · ① 대내경제생산성 = 성장률+CPI−취업자 · ④ 보상경쟁력 = 동종3사 ÷ 자사(기본급 3개년 CAGR 4.62)
+//  · ②③(대외환경·경영실적)은 구간표 미정 → '미정' 유지(빈 모드) · 규율선 3.20%는 설계정본 given(재계산 아님) 〈§2-5⑦·§5-2〉
+function fSyncIndicators(){
+  const g=parseFloat(document.getElementById('ixGrowth').value)||0;
+  const c=parseFloat(document.getElementById('ixCpi').value)||0;
+  const e=parseFloat(document.getElementById('ixEmp').value)||0;
+  const peer=parseFloat(document.getElementById('pcPeer').value)||0;
+  const econ=g+c-e;                 // 대내경제생산성
+  const comp=peer>0?peer/4.62:0;    // 보상경쟁력 = 동종3사 ÷ 자사 4.62
+  document.getElementById('pcCoef').value=comp.toFixed(2);              // 1-A ④ 카드
+  document.getElementById('cEconV').textContent=econ.toFixed(1)+'%';    // [2] 표 ①
+  document.getElementById('cCompV').textContent=comp.toFixed(2);        // [2] 표 ④
+  document.getElementById('cCompNote').textContent=`= 동종3사 ${peer.toFixed(2)} ÷ 자사 4.62`;
+}
+['ixGrowth','ixCpi','ixEmp','pcPeer'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('input',fSyncIndicators);});
+fSyncIndicators();
+
+/* ===== 재원 엔진 (개발요청서② §4~§9 · 프로토타입 로직) ===== */
+const F={
+  base_st:29.46, base_hy:10.98,          // 억 · 사무기술 / 현장
+  i_rate:0.0462, i_guard:0.0320,          // 채택 / 규율선
+  OT:1+15*1.5/209,                        // 1.1077 (직책수당 통상임금 산입 파생)
+  jm:{부서장:20, 파트장:15, 현장:10},      // 직책 월액(만원)
+  jn:{부서장:2, 파트장:2, 현장:7},          // 직책 명단(명)
+  POL_tot:1.344, POL_split:5,             // POL 총액(억)·분할
+  cap_ratio:1/3,                          // 승격 재원 상한 비율(§7)
+  op_profit:89.5,                         // 전년 실적 영업이익(억·2025 실적·재무제표 입력 §7-1)
+  // (0803) 기본인상 base_up 삭제(=③ n) / catch-up 별도재원·투입 삭제
+  def_k:0.70,                             // 영업이익 방어선 k(파라미터·[미정]·예시 70%)
+  varpay:2.62, legal:0.386,               // 변동급(④·빈모드)·법정변동(외부) 참고
+  promo_rate:0.06,                        // 승격인상률(정률·§2-11② 결정53 기준값 6% · 화면 슬라이더 조정·방어선 한계로 clamp)
+};
+const fmt=x=>x.toFixed(3);
+const pct=x=>(x*100).toFixed(2)+"%";
+// 승격 인원 = 1-B "승진 인원 입력"(B 그리드)에서 온다
+const PR=[{f:"G1",t:"G2",n:2},{f:"G2",t:"G3",n:2}];
+// 등급쌍 등급평균 기본연봉(억/명) = 구 PROMO_AMT(6% 실효액) ÷ 0.06 · 승격인상액 = 이 값 × 승격인상률(F.promo_rate)
+const PROMO_BASE={"G1|G2":0.900,"G2|G3":0.9433};
+function fPromoUnit(){ let u=0; PR.forEach(r=>{u+=r.n*(PROMO_BASE[r.f+"|"+r.t]||0.92);}); return u; } // 승격인상률 1 기준 요청액(방어선 한계 산정용)
+
+function fJik(){ // 직책수당 재원(억)
+  return (F.jm.부서장*F.jn.부서장 + F.jm.파트장*F.jn.파트장 + F.jm.현장*F.jn.현장)*12*F.OT/1e4;
+}
+function fPromoReq(){ // 1-B 입력 → 요청 승격 인원·재원(억) · 인상액 = 등급평균 기본연봉 × 승격인상률
+  let TO=0, amt=0;
+  PR.forEach(r=>{TO+=r.n; amt+=r.n*((PROMO_BASE[r.f+"|"+r.t]||0.92)*F.promo_rate);});
+  return {TO,amt};
+}
+function fDefense(avail){ // 방어선: 승격인상 ≤ 배분액(=승격+평가)의 1/3
+  const req=fPromoReq();
+  const cap=avail*F.cap_ratio;
+  const capped=req.amt>cap+1e-9;
+  const scale=capped?cap/req.amt:1;
+  return {TOreq:req.TO, promoReq:req.amt, cap, capped, promo:req.amt*scale, TOused:req.TO*scale};
+}
+function fCompute(){
+  const base=F.base_st+F.base_hy;
+  const A=base*Math.max(F.i_rate,F.i_guard);   // 규율선(하한): 채택 < 규율선이면 규율선 적용 〈§5-2〉
+  const jik=fJik();
+  // 승격인상률 방어선 한계(§2-10①: 승격 ≤ 인상가능재원 ÷3) — 1~5년차(POL 有=더 빡빡) 기준으로 clamp
+  const insang5=A-(F.POL_tot/F.POL_split)-jik;
+  const promoUnit=fPromoUnit();
+  const rateMax=promoUnit>0?Math.max(0,(insang5*F.cap_ratio)/promoUnit):0;
+  if(F.promo_rate>rateMax)F.promo_rate=rateMax;   // 다른 파라미터 변동으로 한계가 낮아지면 자동 clamp
+  const rows=[];
+  [["1~5년차",true],["6년차~",false]].forEach(([label,polOn])=>{
+    const POL=polOn?F.POL_tot/F.POL_split:0;
+    const insang=A-POL-jik;                 // 인상가능재원 (= 승격 + 개인 인상재원)
+    const d=fDefense(insang);               // 승격 1/3 상한: 배분액 = 승격+개인 인상재원 = 인상가능 (0803: 기본인상 n이 개인 인상재원에 포함)
+    const poolSplit=insang-d.promo;         // 개인 인상재원 = 인상가능 − 승격 (기본인상 n·평가재원 r 분할은 ③ 배분)
+    rows.push({label,A,POL,jik,insang,promo:d.promo,poolSplit,ratio:poolSplit/base,def:d});
+  });
+  // 영업이익 방어선(§7-1) — To-be 총 인건비 ≤ 전년 실적 영업이익 × k (catch-up 삭제·0803)
+  const toBeTotal=base+A;                       // 인상 후 고정 인건비 전체(As-is + 인상재원 A)
+  const cap=F.op_profit*F.def_k;                // 상한
+  const over=toBeTotal>cap+1e-9;
+  const useRatio=cap>0?toBeTotal/cap:0;         // 소진율
+  const rSuggest=base>0?(cap-base)/base:0;       // 제안 적정인상률(경우B면 음수)
+  const defense={toBeTotal,cap,over,useRatio,rSuggest};
+  return {base,A,jik,rows,defense,rateMax};
+}
+// ②→③ live 연결: ③ 배분 엔진 초기 동기화용 — ②가 계산한 개인 인상재원·현장총액(만원)을 노출
+window.__get2pool=function(){const c=fCompute();return {share:c.rows[0].poolSplit*10000, fieldTot:F.base_hy*10000, A:c.A, promo:c.rows[0].promo, rate:F.promo_rate};};
+
+/* ===== 렌더 : 재원 결과 ===== */
+function fRenderResult(){
+  const c=fCompute();
+  // 승격인상률 슬라이더: 방어선 한계로 max 제한 + 현재값 반영(clamp 반영)
+  {const _pg=document.getElementById('pgSlider');
+   if(_pg){_pg.max=(c.rateMax*100).toFixed(2); _pg.value=(F.promo_rate*100).toFixed(2);}
+   const _pgv=document.getElementById('pgRateV'); if(_pgv)_pgv.textContent=(F.promo_rate*100).toFixed(2)+'%';}
+  // 적정인상률: 채택값(슬라이더) + 적용값 = max(채택, 규율선) — 규율선이 하한 〈§5-2〉
+  const applied=Math.max(F.i_rate,F.i_guard);
+  document.getElementById('cIrate').innerHTML='<b>'+pct(F.i_rate)+'</b>';
+  document.getElementById('cApplied').innerHTML='<b>'+pct(applied)+'</b>';
+  document.getElementById('cGuard').innerHTML=
+    F.i_rate>=F.i_guard?'채택 ≥ 규율선 → 채택값 적용':'⚠ 채택 < 규율선 → <b>규율선 '+pct(F.i_guard)+' 적용</b>';
+  // KPI (억 단위 명시)
+  const kUnit='<span style="font-size:12px;font-weight:600;color:var(--muted)">억</span>';
+  document.getElementById('kA').innerHTML=fmt(c.A)+kUnit;
+  document.getElementById('kEval').innerHTML=fmt(c.rows[0].poolSplit)+kUnit;
+  document.getElementById('kEval6').innerHTML=fmt(c.rows[1].poolSplit)+kUnit;
+  // 흐름표
+  document.getElementById('flowBody').innerHTML=c.rows.map(r=>`
+    <tr>
+      <td class="l"><b>${r.label}</b></td>
+      <td class="num em">${fmt(r.A)}</td>
+      <td class="num minus">${r.POL>0?'−'+fmt(r.POL):'0'}</td>
+      <td class="num minus">−${fmt(r.jik)}</td>
+      <td class="num">${fmt(r.insang)}</td>
+      <td class="num minus">−${fmt(r.promo)}</td>
+      <td class="num em"><b>${fmt(r.poolSplit)}</b></td>
+      <td class="num">${pct(r.ratio)}</td>
+    </tr>`).join('');
+  // 방어선 (1~5년차 기준)
+  const r0=c.rows[0], d=r0.def;
+  document.getElementById('defBody').innerHTML=`
+    <div class="kpi">
+      <div class="k"><div class="lab">승격 인원(요청)</div><div class="v">${d.TOreq.toFixed(2)}<span style="font-size:12px">명</span></div></div>
+      <div class="k"><div class="lab">승격인상(요청)</div><div class="v">${fmt(d.promoReq)}<span style="font-size:12px;font-weight:600;color:var(--muted)">억</span></div></div>
+      <div class="k"><div class="lab">재원 상한(배분액 ÷3)</div><div class="v">${fmt(d.cap)}<span style="font-size:12px;font-weight:600;color:var(--muted)">억</span></div></div>
+      <div class="k ${d.capped?'':'hero'}"><div class="lab">${d.capped?'조정 인원':'적용 인원'}</div><div class="v">${d.TOused.toFixed(2)}<span style="font-size:12px">명</span></div></div>
+    </div>
+    <div class="${d.capped?'warnbox':'infobox'}"><span class="ic">${d.capped?'⚠':'ℹ'}</span>
+    <div>${d.capped
+      ? `요청 승격인상 <b>${fmt(d.promoReq)}억</b>이 상한 <b>${fmt(d.cap)}억</b>(배분액의 1/3)을 초과 → 승격 인원을 <b>${d.TOused.toFixed(2)}명</b>으로 조정, 승격인상 <b>${fmt(d.promo)}억</b>. <b>상한이 실제로 구속력을 갖는 구간.</b>`
+      : `요청 승격인상 <b>${fmt(d.promoReq)}억</b> ≤ 상한 <b>${fmt(d.cap)}억</b> → 조정 없음. 승격 인원 <b>${d.TOused.toFixed(2)}명</b> 그대로.`}</div></div>`;
+  // ===== 대시보드 (이예슬 ⑩) =====
+  const dz=c.defense, poolNow=c.rows[0].poolSplit, usedRatio=c.A>0?(c.A-poolNow)/c.A:0;
+  const okc='#2c9266', warnc='#c0392b';
+  const sk=(lab,val,col)=>`<div style="flex:1;min-width:120px"><div style="font-size:12px;color:var(--muted)">${lab}</div><div style="font-size:20px;font-weight:800${col?';color:'+col:''}">${val}</div></div>`;
+  document.getElementById('fSummary').innerHTML=
+    sk('To-be 총 인건비',dz.toBeTotal.toFixed(2)+'억')+
+    sk('인건비율 (÷영업이익)',(dz.toBeTotal/F.op_profit*100).toFixed(1)+'%')+
+    sk('영업이익 방어 게이지',(dz.useRatio*100).toFixed(0)+'%',dz.over?warnc:okc)+
+    sk('인상재원 소진율',(usedRatio*100).toFixed(0)+'%');
+  document.getElementById('fConcl').innerHTML=`
+    <div style="font-weight:800;font-size:15px;margin-bottom:8px">재원 산정 결과 <span style="font-weight:400;font-size:12px;color:var(--muted)">- 각 항목을 누르면 상세 정보가 열립니다</span></div>
+    <div class="kpi">
+      <div class="k hero" onclick="document.getElementById('fRateModal').style.display='flex'" style="cursor:pointer" title="적정인상률 산정 상세"><div class="lab">적용 인상률 ▸</div><div class="v">${pct(applied)}</div></div>
+      <div class="k" onclick="document.getElementById('fFlowModal').style.display='flex'" style="cursor:pointer" title="재원 흐름표 상세"><div class="lab">총 인상재원 A ▸</div><div class="v">${c.A.toFixed(2)}<span style="font-size:12px;color:var(--muted)">억</span></div></div>
+      <div class="k" onclick="document.getElementById('fDrillModal').style.display='flex'" style="cursor:pointer" title="기본연봉총액 분해(드릴다운)"><div class="lab">기본연봉총액 ▸</div><div class="v">${c.base.toFixed(2)}<span style="font-size:12px;color:var(--muted)">억</span></div></div>
+      <div class="k" onclick="document.getElementById('fDefModal').style.display='flex'" style="cursor:pointer" title="영업이익 방어선 상세"><div class="lab">영업이익 방어선 ▸</div><div class="v" style="color:${dz.over?warnc:okc}">${dz.over?'초과 ⚠':'안전 ✓'}</div></div>
+      <div class="k" onclick="document.getElementById('fPromoModal').style.display='flex'" style="cursor:pointer" title="승격 인원 방어선 상세"><div class="lab">승격 인원 방어선 ▸</div><div class="v" style="color:${d.capped?warnc:okc}">${d.TOused.toFixed(2)}명${d.capped?' ⚠':''}</div></div>
+    </div>`;
+  const gpct=Math.min(dz.useRatio*100,120), gcol=dz.over?warnc:(dz.useRatio>0.9?'#e08a1e':okc);
+  document.getElementById('fDefOp').innerHTML=`
+    <h3>영업이익 방어선 <span class="count" style="margin-left:6px">§7-1 · 지시서 [4]</span></h3>
+    <div class="kpi">
+      <div class="k"><div class="lab">To-be 총 인건비</div><div class="v">${dz.toBeTotal.toFixed(2)}<span style="font-size:12px;color:var(--muted)">억</span></div></div>
+      <div class="k"><div class="lab">상한 (영업이익 ${F.op_profit}×${(F.def_k*100).toFixed(0)}%)</div><div class="v">${dz.cap.toFixed(2)}<span style="font-size:12px;color:var(--muted)">억</span></div></div>
+      <div class="k ${dz.over?'':'hero'}"><div class="lab">소진율</div><div class="v">${(dz.useRatio*100).toFixed(1)}<span style="font-size:12px">%</span></div></div>
+    </div>
+    <div style="height:14px;background:var(--line,#e5e5e5);border-radius:7px;overflow:hidden;margin:10px 0"><div style="width:${gpct}%;height:100%;background:${gcol}"></div></div>
+    <div class="${dz.over?'warnbox':'infobox'}"><span class="ic">${dz.over?'⚠':'ℹ'}</span>
+    <div>${dz.over
+      ? `To-be 총 인건비 <b>${dz.toBeTotal.toFixed(2)}억</b>이 상한 <b>${dz.cap.toFixed(2)}억</b>을 초과. ${dz.rSuggest>=0
+          ? `적정인상률을 <b>${(dz.rSuggest*100).toFixed(2)}%</b>까지 낮추면 방어선 이내.`
+          : `<b>인상률을 0으로 해도 초과</b>(기존 고정비만으로 상한을 넘음). 임금 삭감은 범위 밖.`} <b>최종 조정은 유원 결정.</b>`
+      : `To-be 총 인건비 <b>${dz.toBeTotal.toFixed(2)}억</b> ≤ 상한 <b>${dz.cap.toFixed(2)}억</b> → 방어선 이내(소진 ${(dz.useRatio*100).toFixed(1)}%).`}</div></div>`;
+  document.getElementById('fDrill').innerHTML=`
+    <div class="tblwrap"><table>
+      <thead><tr><th class="l">레벨</th><th>기본연봉총액</th><th class="l">비고</th></tr></thead>
+      <tbody>
+        <tr><td class="l"><b>전사</b></td><td class="num em">${c.base.toFixed(2)}억</td><td class="l gray">사무·기술 ${F.base_st} + 현장 ${F.base_hy}</td></tr>
+        <tr><td class="l">├ 사무·기술</td><td class="num">${F.base_st.toFixed(2)}억</td><td class="l gray">① 직군×직급 세분 = ① 산출 연동 예정</td></tr>
+        <tr><td class="l">└ 현장</td><td class="num">${F.base_hy.toFixed(2)}억</td><td class="l gray">〃</td></tr>
+      </tbody>
+    </table></div>`;
+  // ②→③ live 연결: ②가 계산한 개인 인상재원·현장총액을 ③ 배분 엔진에 push (fRenderResult 호출마다)
+  if(window.__set23) window.__set23({share:c.rows[0].poolSplit*10000, fieldTot:F.base_hy*10000, A:c.A, promo:c.rows[0].promo, rate:F.promo_rate});
+}
+
+/* ===== 파라미터 바인딩 ===== */
+document.getElementById('pIrate').addEventListener('input',e=>{F.i_rate=parseFloat(e.target.value)/100;document.getElementById('pIrateV').textContent=parseFloat(e.target.value).toFixed(2)+'%';fRenderResult();});
+// 영업이익 방어선(§7-1) — 방어선 k만 화면 조정(정책값) · 전년 영업이익은 1-B 연도별 영업이익에서 참조(opDerive)
+{const _pdk=document.getElementById('pDefK');if(_pdk)_pdk.addEventListener('input',()=>{F.def_k=(parseFloat(_pdk.value)||0)/100;fRenderResult();});}
+// 승격인상률 슬라이더(§2-11② 6% 기준·방어선 한계로 max 제한) → ② 재원 재계산 → __set23로 ③ 배분까지 전파
+{const _pg=document.getElementById('pgSlider');if(_pg)_pg.addEventListener('input',()=>{F.promo_rate=(parseFloat(_pg.value)||0)/100;fRenderResult();});}
+// POL 분할연수(5년·§1-2)·직책수당 월액(20/15/10만·§6-16) = 설계정본 확정값 — 화면 조정 UI 없음. F 초기값 그대로 사용
+
+/* ===== 1-B B모드 예상 인원 그리드 → 방어선/재원표 연동 ===== */
+function prRender(){
+  document.getElementById('prList').innerHTML=PR.map((r,i)=>
+    `<div class="prrow"><span class="mono">${r.f} → ${r.t}</span><span>${r.n}명</span><button class="x" data-i="${i}" title="삭제">×</button></div>`).join('')
+    || '<p class="hint" style="margin:8px 0 0">아직 입력된 승진 쌍이 없습니다.</p>';
+  document.querySelectorAll('#prList .x').forEach(b=>b.addEventListener('click',()=>{PR.splice(+b.dataset.i,1);prRender();}));
+  fRenderResult();   // B 입력이 바뀌면 [2] 재원표·방어선 재계산
+}
+document.getElementById('prAdd').addEventListener('click',()=>{
+  const f=document.getElementById('prFrom').value, t=document.getElementById('prTo').value, n=parseInt(document.getElementById('prN').value)||1;
+  PR.push({f,t,n}); prRender();
+});
+prRender();
+
+// ①→② live 연결: ① Pay Band가 계산한 사무·기술 기본연봉총액을 ② base로 수신 → fRenderResult가 __set23로 ③까지 전파 (a′·정답값 일원화 0809)
+window.__set1base=function(v){ if(typeof v==='number'&&v>0){ F.base_st=v; fRenderResult(); } };
+
+/* 1-A 기준연도 — 저장된 연도에서 파생 + 새 연도 추가 (연도 하드코딩 금지·§2-5⑨) */
+let BASE_YEARS=[2024,2025,2026];  // 데모 초기값 · 실제 = external_indicator의 distinct 기준연도
+function renderBaseYears(sel){
+  document.getElementById('baseYear').innerHTML=
+    BASE_YEARS.map(y=>`<option value="${y}"${y===sel?' selected':''}>${y}</option>`).join('')
+    +`<option value="__add">＋ 새 연도 추가…</option>`;
+}
+renderBaseYears(BASE_YEARS[BASE_YEARS.length-1]);
+document.getElementById('baseYear').addEventListener('change',function(){
+  const box=document.getElementById('newYearBox');
+  if(this.value==='__add'){box.style.display='inline-flex';document.getElementById('newYearInput').focus();this.value=BASE_YEARS[BASE_YEARS.length-1];}
+  else box.style.display='none';
+});
+document.getElementById('newYearAdd').addEventListener('click',function(){
+  const v=parseInt(document.getElementById('newYearInput').value,10);
+  if(v&&!BASE_YEARS.includes(v)){BASE_YEARS.push(v);BASE_YEARS.sort((a,b)=>a-b);renderBaseYears(v);}
+  document.getElementById('newYearInput').value='';
+  document.getElementById('newYearBox').style.display='none';
+});
+
+/* ================= ③ 배분 엔진 (통합·IIFE 격리) ================= */
+(function(){
+/* ===== 데이터 (① 프로토타입 새 peer 밴드 실값 · 개인은 정규근사 목업) ===== */
+// [Min,P25,P50,P75,Max, 유원 기본연봉 중위, N]  (만원)
+const CELLS={
+ office:{label:"사무", d:{
+   G1:[2877,3458,3796,4388,5837, 3346,16],
+   G2:[4045,4590,5094,6031,7392, 3978,17],
+   G3:[5265,5784,6322,7687,10284, 4673,11]}},
+ tech:{label:"기술", d:{
+   G1:[2950,3581,3968,4516,5909, 3435,10],
+   G2:[4269,4856,5414,6494,7570, 4212, 8],
+   G3:[5767,6302,6911,8341,10010, 5026, 6]}},
+};
+const LV=["G1","G2","G3"];
+const HANCE={G1:9,G2:11,G3:12};
+let TARGET={office:{G1:50,G2:55,G3:60}, tech:{G1:50,G2:55,G3:60}};
+const I_RATE=0.0462;
+const MULT={S:1.5,A:1.2,B:1.0,C:0};
+
+// ② given (예시 · 만원)
+let FIELD_TOT=109800;        // 현장 기본연봉총액 10.98억 (② given · ②에서 live push)
+const FIELD_N=33;            // 현장 인원 (② given)
+let SHARE=11920;             // 개인 인상재원 1.192억 (② live push · = A − POL − 직책 − 승격, 작업기록 §36)
+
+/* ===== 수학 유틸 ===== */
+function pctToVal(five,p){const xs=[0,25,50,75,100];if(p<=0)return five[0];if(p>=100)return five[4];
+  for(let i=0;i<4;i++){if(p<=xs[i+1]){const t=(p-xs[i])/(xs[i+1]-xs[i]);return five[i]+(five[i+1]-five[i])*t;}}}
+function probit(p){ // Acklam 역정규 근사
+  const a=[-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00];
+  const b=[-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01];
+  const c=[-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00];
+  const d=[7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00];
+  const pl=0.02425,ph=1-pl;let q,r;
+  if(p<pl){q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}
+  if(p<=ph){q=p-0.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);}
+  q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+}
+
+/* ===== 밴드 (기본연봉 기준) ===== */
+function band(track,lv){const arr=CELLS[track].d[lv],five=arr.slice(0,5);
+  const mid=pctToVal(five,TARGET[track][lv]);const RS=Math.pow(1+I_RATE,HANCE[lv])-1;
+  const min=2*mid/(2+RS),max=min*(1+RS);return{min,mid,max,RS,five};}
+let BANDS={office:{},tech:{}};
+function rebuildBands(){["office","tech"].forEach(t=>LV.forEach(lv=>BANDS[t][lv]=band(t,lv)));}
+rebuildBands();
+
+/* ===== 개인 68명 생성 (정규근사 · 목업) ===== */
+let INDIV=[];
+const SURNAMES=["김","이","박","최","정","강","조","윤","장","임"];  // 마스킹 예시(가상·실명 아님)
+function buildIndiv(){INDIV=[];let gi=0;
+  ["office","tech"].forEach(track=>{LV.forEach(lv=>{
+    const arr=CELLS[track].d[lv],med=arr[5],N=arr[6],sd=med*0.09;
+    for(let k=0;k<N;k++){const p=(k+0.5)/N,z=probit(p),base=br(med+z*sd);
+      const code=`${track==="office"?"사무":"기술"}-${lv}-${String(k+1).padStart(2,"0")}`;
+      const name=SURNAMES[gi%SURNAMES.length]+"○○";gi++;
+      INDIV.push({track,lv,code,name,base,grade:"B",sur:0});}
+  });});
+}
+function assignSur(){INDIV.forEach(p=>p.sur=0); // 수당(POL·직책·승격) 근사(연·만원): 직책·POL 소수 개인
+  ["office","tech"].forEach(tr=>{
+    const g3=INDIV.filter(p=>p.track===tr&&p.lv==="G3").sort((a,b)=>b.base-a.base);
+    if(g3[0])g3[0].sur+=240; if(g3[1])g3[1].sur+=180;                 // 부서장·파트장 직책수당(연)
+    const g2h=INDIV.filter(p=>p.track===tr&&p.lv==="G2").sort((a,b)=>b.base-a.base);
+    if(g2h[0])g2h[0].sur+=120;                                        // 팀장 직책수당(연)
+    const g1l=INDIV.filter(p=>p.track===tr&&p.lv==="G1").sort((a,b)=>a.base-b.base);
+    if(g1l[0])g1l[0].sur+=191; if(g1l[1])g1l[1].sur+=120;             // 사원 POL(green 후보 구제 시연)
+    const g2l=INDIV.filter(p=>p.track===tr&&p.lv==="G2").sort((a,b)=>a.base-b.base);
+    if(g2l[0])g2l[0].sur+=239;                                        // 대리 POL
+  });
+}
+// ⚠ 목업 예시 등급분포(실제=평가시스템). 데모용으로 직급별 성과 쏠림 부여 — 윗 직급 S↑·C↓ → 직급변별(카드5)이 실제로 움직이는 걸 보이기 위함. cap(S·C ≤10%) 준수
+const GDIST={G3:{s:0.10,a:0.24,c:0.02}, G2:{s:0.06,a:0.20,c:0.06}, G1:{s:0.02,a:0.14,c:0.10}};
+function assignGrade(mode){
+  if(mode==="flat"){INDIV.forEach(p=>p.grade="B");return;}
+  ["office","tech"].forEach(tr=>LV.forEach(lv=>{ // 기본연봉 순위 근사(실제=평가시스템)
+    const cell=INDIV.filter(p=>p.track===tr&&p.lv===lv).sort((a,b)=>b.base-a.base);
+    const d=GDIST[lv]||GDIST.G2,N=cell.length,nS=Math.round(N*d.s),nA=Math.round(N*d.a),nC=Math.round(N*d.c);
+    cell.forEach((p,i)=>{p.grade= i<nS?"S": i<nS+nA?"A": i>=N-nC?"C":"B";});
+  }));
+}
+buildIndiv();assignSur();
+
+/* ===== 엔진 ===== */
+function zoneOf(pay,b){if(pay<b.min)return"Green";if(pay>b.max)return"Red";return pay<b.mid?"하":"상";}
+function zoneCoef(z){return z==="Red"?null:(z==="상"?0.8:1.0);}
+let TOT, NMAX;
+function recompTOT(){let s=0;INDIV.forEach(p=>s+=p.base);TOT=s+FIELD_TOT;NMAX=TOT>0?SHARE/TOT:0;}  // SHARE·FIELD_TOT가 ②에서 바뀌면 재계산
+recompTOT();
+
+function rForN(n){const evalPool=SHARE-TOT*n;let denom=0;
+  INDIV.forEach(p=>{const b=BANDS[p.track][p.lv];const zc=zoneCoef(zoneOf(p.base,b));if(zc===null)return;
+    denom+=p.base*MULT[p.grade]*zc;});
+  denom+=FIELD_TOT*1.0*1.0;            // 현장 등급 B·zone 1.0
+  return denom>0?evalPool/denom:0;
+}
+function greenAt(n){const r=rForN(n);let g=0;
+  INDIV.forEach(p=>{const b=BANDS[p.track][p.lv];const z=zoneOf(p.base,b);const zc=z==="Red"?0:zoneCoef(z);
+    const merit=z==="Red"?0:p.base*r*MULT[p.grade]*zc;
+    const tobe=p.base+p.base*n+merit;const top=tobe+p.sur;if(top<b.min)g++;});
+  return g;
+}
+function optimalN(tie){
+  // ★§4-5-3 green 경계 후보: 각 사무·기술 개인의 '수당 포함 연봉(n)=밴드 Min' 교차 n(닫힌 형태)을 후보로.
+  //   denom(산정합계 Σ)이 n 무관이라 수당 포함 연봉 top_i(n)이 n의 1차식 → 경계 n 닫힌 계산(grid 해상도 불요).
+  let denom=0; INDIV.forEach(p=>{const zc=zoneCoef(zoneOf(p.base,BANDS[p.track][p.lv]));if(zc!==null)denom+=p.base*MULT[p.grade]*zc;}); denom+=FIELD_TOT;
+  const cand=new Set([0,NMAX]);
+  INDIV.forEach(p=>{const b=BANDS[p.track][p.lv];const z=zoneOf(p.base,b);if(z==="Red")return; // Red 제외(§5-2)
+    const m=MULT[p.grade],zc=zoneCoef(z);
+    const top0=p.base+p.sur+p.base*m*zc*SHARE/denom;   // top_i(n=0)
+    const slope=p.base*(1-m*zc*TOT/denom);             // d top_i/dn
+    if(Math.abs(slope)<1e-12)return;
+    const ni=(b.min-top0)/slope;
+    if(ni>1e-9&&ni<NMAX)cand.add(ni);});
+  const arr=[...cand].sort((a,b)=>a-b).map(n=>({n,g:greenAt(n),r:rForN(n)}));
+  // ★정식 무릎점(Kneedle): (n, green) 곡선을 [0,1]로 정규화 → 끝점 잇는 직선(1−xn)에서
+  //   곡선이 가장 멀리 아래로 처진 점(green을 싸게 줄일 만큼 줄이고 완만해지는 꺾임)을 최적으로.
+  const gMax=arr[0].g, gMin=Math.min(...arr.map(o=>o.g));
+  if(gMax===gMin){ // green이 n에 안 줄어듦 → 꺾임 없음 → 성과차등 최대(n 최소) / green우선이면 n 최대
+    const p=(tie==="green")?arr[arr.length-1]:arr[0];
+    return {n:p.n,green:p.g,r:p.r};
+  }
+  let best=arr[0], bestDiff=-Infinity;
+  arr.forEach(o=>{
+    const xn=o.n/NMAX, yn=(o.g-gMin)/(gMax-gMin);
+    const diff=(1-xn)-yn;                 // 끝점 직선에서 곡선이 아래로 처진 정도(수직거리)
+    if(diff>bestDiff+1e-9){bestDiff=diff; best=o;}
+    else if(tie==="green" && Math.abs(diff-bestDiff)<1e-9 && o.n>best.n){best=o;} // 무릎 여럿→green우선 n큰쪽
+  });
+  return {n:best.n,green:best.g,r:best.r};
+}
+
+/* ===== 상태 ===== */
+let track="office", n_cur=0, tie="r", gradeMode="cap", searchQ="";
+function refreshDerived(){assignGrade(gradeMode);}
+
+/* ===== 포맷 ===== */
+function br(x){const fl=Math.floor(x),d=x-fl;return d<0.5?fl:d>0.5?fl+1:(fl%2===0?fl:fl+1);}  // 은행가(round-half-to-even) · §5-4 출력 금액·① Pay Band와 통일 (base 생성·won에 사용)
+const won=n=>br(n).toLocaleString();
+const eok=n=>(n/10000).toFixed(2);
+function pad2(x){return String(x).padStart(2,"0");}
+function runName(){const d=new Date();return`Alloc_${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}.xlsx`;}
+const ZCOL={Green:"crit","하":"warn","상":"ok",Red:"purple"};
+
+/* ===== 렌더 ===== */
+function computeIndiv(n,r){return INDIV.map(p=>{const b=BANDS[p.track][p.lv];const z=zoneOf(p.base,b);
+  const zc=z==="Red"?0:zoneCoef(z);
+  const baseUp=p.base*n; const merit=z==="Red"?0:p.base*r*MULT[p.grade]*zc;
+  const tobe=p.base+baseUp+merit; const top=tobe+p.sur;
+  const tz=top<b.min?"Green":top>b.max?"Red":top<b.mid?"하":"상";
+  return {...p,b,z,zc,baseUp,merit,tobe,top,tz,green:top<b.min};});}
+
+function render(){
+  const r=rForN(n_cur);
+  const evalPool=SHARE-TOT*n_cur;
+  const rows=computeIndiv(n_cur,r);
+  const opt=optimalN(tie);
+  const greenNow=rows.filter(x=>x.green).length;
+
+  // 좌측 재원 배분 표 (현재 / 최적)
+  const _adj=Math.abs(n_cur-opt.n)>1e-9;   // 최적에서 벗어남 = 사용자 조정 → 조정값 표시(아니면 —)
+  document.getElementById("nV").textContent=(n_cur*100).toFixed(2)+"%";
+  document.getElementById("cN").textContent=_adj?(n_cur*100).toFixed(2)+"%":"—";
+  document.getElementById("cR").textContent=_adj?(r*100).toFixed(2)+"%":"—";
+  document.getElementById("cG").textContent=_adj?greenNow+"명":"—";
+  document.getElementById("oN").textContent=(opt.n*100).toFixed(2)+"%";
+  document.getElementById("oR").textContent=(opt.r*100).toFixed(2)+"%";
+  document.getElementById("oG").textContent=opt.green+"명";
+  document.getElementById("fShare").textContent=eok(SHARE);
+  document.getElementById("fBase").textContent=eok(TOT*n_cur);
+  document.getElementById("fEval").textContent=eok(evalPool);
+  // 승격인상률 행: 조정값(현재 %) + 재원 배분 최적값 표 비중(승격/기본n/기준율r = 총재원 A 대비·보드3-b)
+  if(PROMO_RATE!=null)document.getElementById("cP").textContent=Math.abs(PROMO_RATE-0.06)>1e-9?(PROMO_RATE*100).toFixed(2)+"%":"—";  // 기준 6%(§2-11②)에서 벗어날 때만 표시
+  if(A_EOK){const Awon=A_EOK*10000;
+    if(PROMO_EOK!=null)document.getElementById("wP").textContent=(PROMO_EOK/A_EOK*100).toFixed(1)+"%";
+    document.getElementById("wN").textContent=(TOT*n_cur/Awon*100).toFixed(1)+"%";
+    document.getElementById("wR").textContent=(evalPool/Awon*100).toFixed(1)+"%";
+  }
+
+  drawChart(rows,r);
+  drawDist(rows);
+  drawGrid(r);
+  drawTable(rows);
+  renderEfxCards();
+}
+
+/* ===== Pay Band 화면 상단 효과 카드 (요소4 §13-3 · live) — ③ 개인·to-be·밴드로 계산 ===== */
+function median(a){if(!a.length)return null;const s=[...a].sort((x,y)=>x-y);const m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;}
+function _setKd(id,d,unit,dec){const el=document.getElementById(id);if(!el)return;
+  if(Math.abs(d)<Math.pow(10,-dec)/2){el.innerHTML='—';return;}
+  el.innerHTML=(d>0?'▲':'▼')+'&nbsp;'+Math.abs(d).toFixed(dec)+(unit||'');}
+function renderEfxCards(){
+  const r=rForN(n_cur), rows=computeIndiv(n_cur,r);
+  // 카드 2 · 시장 catch-up = 급여÷Mid 도달률 중위(직군별) · before As-is / after to-be (§13-3)
+  [['office','c2o'],['tech','c2t']].forEach(([tr,pre])=>{
+    const ps=rows.filter(p=>p.track===tr && BANDS[p.track][p.lv] && BANDS[p.track][p.lv].mid>0);
+    if(!ps.length)return;
+    const bef=median(ps.map(p=>p.base/BANDS[p.track][p.lv].mid));
+    const aft=median(ps.map(p=>p.tobe/BANDS[p.track][p.lv].mid));
+    const eb=document.getElementById(pre+'b'),ea=document.getElementById(pre+'a');
+    if(eb)eb.textContent=bef.toFixed(2); if(ea)ea.textContent=aft.toFixed(2); _setKd(pre+'d',aft-bef,'',2);
+  });
+  // 카드 4 · 평가 인상 변별력 = mean(S 인상률) − mean(C 인상률) %p · before=0 · 빈모드(S·C 없음)=데이터 대기 (§13-3)
+  const rate=p=>(p.tobe-p.base)/p.base*100;
+  const S=rows.filter(p=>p.grade==='S').map(rate), C=rows.filter(p=>p.grade==='C').map(rate);
+  const c4a=document.getElementById('c4a'), c4d=document.getElementById('c4d');
+  if(S.length&&C.length){const gap=S.reduce((a,b)=>a+b,0)/S.length - C.reduce((a,b)=>a+b,0)/C.length;
+    if(c4a)c4a.innerHTML=gap.toFixed(1)+'<span class="u">%p</span>'; _setKd('c4d',gap,'%p',1);
+  } else { if(c4a)c4a.innerHTML='데이터 대기'; if(c4d)c4d.innerHTML=''; }
+  // 카드 5 · 직급별 변별력 = 인접 직급 급여평균 progression % · 사무+기술 합침 · 인원 0 = 데이터 없음 (§13-3·평균)
+  const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const byLv={}; ['G1','G2','G3'].forEach(lv=>{const ps=rows.filter(p=>p.lv===lv);
+    byLv[lv]={b:mean(ps.map(p=>p.base)),a:mean(ps.map(p=>p.tobe)),n:ps.length};});
+  const step=(hi,lo,pre)=>{const H=byLv[hi],L=byLv[lo];
+    const kb=document.getElementById(pre+'b'),ka=document.getElementById(pre+'a'),kd=document.getElementById(pre+'d');
+    if(H.n&&L.n&&L.b>0&&L.a>0){const bef=(H.b/L.b-1)*100,aft=(H.a/L.a-1)*100;
+      if(kb)kb.textContent=bef.toFixed(1); if(ka)ka.textContent=aft.toFixed(1); _setKd(pre+'d',aft-bef,'',1);}
+    else {if(kb)kb.textContent='—'; if(ka)ka.textContent='데이터 없음'; if(kd)kd.innerHTML='';}};
+  step('G2','G1','c5a'); step('G3','G2','c5b');
+}
+
+function drawChart(rows,r){
+  const W=920,H=320,padL=52,padB=46,padT=14,padR=10;
+  // Y축 = 목표%ile 25~90 양극단 + 현재 밴드·점을 담는 동적 프레임(①과 동일) — 목표%ile 올려 밴드가 위로 가도 안 잘림
+  const _bandVals=tgt=>{const vs=[];LV.forEach(lv=>{const five=CELLS[track].d[lv].slice(0,5);const mid=pctToVal(five,tgt);const RS=Math.pow(1+I_RATE,HANCE[lv])-1;const mn=2*mid/(2+RS);vs.push(mn,mn*(1+RS),mid);});return vs;};
+  let _vals=[..._bandVals(25),..._bandVals(90)];
+  LV.forEach(lv=>{const b=BANDS[track][lv];_vals.push(b.min,b.max,b.mid);});
+  rows.filter(p=>p.track===track).forEach(p=>_vals.push(p.top));
+  const _vmin=Math.min(..._vals),_vmax=Math.max(..._vals),_pad=Math.max(300,(_vmax-_vmin)*0.06);
+  const lo=Math.floor((_vmin-_pad)/500)*500, hi=Math.ceil((_vmax+_pad)/500)*500;
+  const y=v=>padT+(H-padT-padB)*(1-(v-lo)/(hi-lo));
+  let bw=70,gIn=40,parts=[],xt=[];
+  const tw=LV.length*bw+(LV.length-1)*gIn;
+  let x=padL+Math.max(6,(W-padL-padR-tw)/2);
+  // grid
+  const gstep=(hi-lo)>9000?2000:((hi-lo)>4500?1000:500);
+  let grid="";for(let v=Math.ceil(lo/gstep)*gstep;v<=hi;v+=gstep)grid+=`<line x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${padL-8}" y="${y(v)+3.5}" text-anchor="end" font-size="10" fill="var(--faint)" font-family="var(--mono)">${v.toLocaleString()}</text>`;
+  const q=searchQ.trim();
+  LV.forEach(lv=>{const b=BANDS[track][lv];
+    parts.push(`<rect x="${x}" y="${y(b.max).toFixed(1)}" width="${bw}" height="${(y(b.min)-y(b.max)).toFixed(1)}" rx="5" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.2"/>`);
+    parts.push(`<line x1="${x-1}" x2="${x+bw+1}" y1="${y(b.mid).toFixed(1)}" y2="${y(b.mid).toFixed(1)}" stroke="var(--accent)" stroke-width="1.6"/>`);
+    // 개인 점 (해당 트랙·등급)
+    const cell=rows.filter(p=>p.track===track&&p.lv===lv);
+    cell.forEach((p,idx)=>{
+      const cx=x+bw/2;   // 개인 점 = 밴드 중앙 세로 일직선 (겹침 허용·사선 배치 폐기)
+      const zc=ZCOL[p.tz];const hit=q&&p.code.toLowerCase().includes(q.toLowerCase());
+      const rr=hit?7:(p.sur>0?4.5:3.4);
+      parts.push(`<circle cx="${cx.toFixed(1)}" cy="${y(p.top).toFixed(1)}" r="${rr}" fill="rgb(var(--${zc}))" fill-opacity="${hit?1:.82}" stroke="${hit?'var(--ink)':'var(--surface)'}" stroke-width="${hit?2:1}"/>`);
+      if(hit)parts.push(`<text x="${cx.toFixed(1)}" y="${(y(p.top)-11).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ink)">${p.code}</text>`);
+    });
+    xt.push(`<text x="${x+bw/2}" y="${H-padB+16}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${lv}</text>`);
+    xt.push(`<text x="${x+bw/2}" y="${H-padB+31}" text-anchor="middle" font-size="10" fill="var(--muted)">${CELLS[track].label}</text>`);
+    x+=bw+gIn;});
+  document.getElementById("chart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pay Band 개인 점">${grid}${parts.join("")}${xt.join("")}</svg>`;
+  // 검색 히트
+  const hitN=q?INDIV.filter(p=>p.code.toLowerCase().includes(q.toLowerCase())).length:0;
+  document.getElementById("srchHit").textContent=q?(hitN?`${hitN}명 일치 · 트랙 안 보이면 탭 전환`:"일치 없음"):"";
+}
+
+function drawDist(rows){
+  // zone 분포 (인상 전 기본연봉 기준)
+  const zc={Green:0,"하":0,"상":0,Red:0};
+  INDIV.forEach(p=>{const b=BANDS[p.track][p.lv];zc[zoneOf(p.base,b)]++;});
+  const tot=Math.max(1,INDIV.length);
+  const col=c=>c==="accent"?"var(--accent)":`rgb(var(--${c}))`;   // accent는 rgb 삼원색 var 아님
+  const bar=pairs=>pairs.map(([v,c])=>v?`<i style="width:${v/tot*100}%;background:${col(c)}"></i>`:"").join("");
+  const nums=pairs=>pairs.map(([v,c])=>v?`<span style="width:${v/tot*100}%;color:${col(c)}">${v}</span>`:"").join("");
+  const row=(lab,pairs)=>`<div class="row"><span>${lab}</span><div class="dcol"><div class="dbar">${bar(pairs)}</div><div class="dnums">${nums(pairs)}</div></div></div>`;
+  const zp=[[zc.Green,"crit"],[zc["하"],"warn"],[zc["상"],"ok"],[zc.Red,"purple"]];
+  document.getElementById("dist").innerHTML=row("zone",zp);
+}
+
+function drawTable(rows){
+  const q=searchQ.trim().toLowerCase();
+  let t=`<thead><tr><th class="l">이름</th><th class="l">사원코드</th><th class="l">직군</th><th class="l">직급</th><th class="l">등급</th><th>배수</th><th>기본연봉</th><th class="l">zone</th><th>기본인상</th><th>평가인상</th><th>최종인상</th><th>to-be</th><th>수당 포함 연봉</th><th class="l">green</th></tr></thead><tbody>`;
+  rows.forEach(p=>{
+    const hl=q&&p.code.toLowerCase().includes(q)?' class="hl"':"";
+    const gp=p.green?`<span class="pill" style="background:rgba(var(--crit),.16);color:rgb(var(--crit))">green</span>`:`<span style="color:var(--faint)">—</span>`;
+    t+=`<tr${hl}><td class="l">${p.name}</td><td class="l">${p.code}</td><td class="l">${p.track==="office"?"사무":"기술"}</td><td class="l">${p.lv}</td><td class="l">${p.grade}</td><td class="num">${MULT[p.grade].toFixed(1)}</td><td class="num">${won(p.base)}</td>`
+     +`<td class="l"><span class="zdot ${p.z==="Green"?"g":p.z==="하"?"a":p.z==="상"?"s":"r"}"></span>${({Green:"밴드 미달","하":"하","상":"상",Red:"밴드 초과"})[p.z]}</td>`
+     +`<td class="num">${won(p.baseUp)}</td><td class="num">${won(p.merit)}</td><td class="num">${won(p.baseUp+p.merit)}</td>`
+     +`<td class="num">${won(p.tobe)}</td><td class="num">${won(p.top)}${p.sur>0?` <span style="color:var(--accent);font-size:10px">+${won(p.sur)}</span>`:""}</td><td class="l">${gp}</td></tr>`;
+  });
+  document.getElementById("tbl").innerHTML=t+"</tbody>";
+}
+function drawGrid(r){
+  const grades=["S","A","B","C"];
+  let h=`<thead><tr><th class="l">등급</th><th>배수</th><th>Mid 미만 (밴드 미달·하) <span style="font-weight:400;text-transform:none;color:var(--faint)">zone 1.0</span></th><th>Mid 이상 (상) <span style="font-weight:400;text-transform:none;color:var(--faint)">zone 0.8</span></th></tr></thead><tbody>`;
+  grades.forEach(g=>{const m=MULT[g];const under=n_cur+r*m*1.0, over=n_cur+r*m*0.8;
+    h+=`<tr><td class="l">${g}</td><td class="num">${m.toFixed(1)}</td><td class="num">${(under*100).toFixed(2)}%</td><td class="num">${(over*100).toFixed(2)}%</td></tr>`;});
+  h+=`<tr><td class="l">밴드 초과</td><td class="num">—</td><td colspan="2" style="text-align:left;color:var(--faint)">정률 제외 · 일시금은 ③ 밖(상여·수당)</td></tr>`;
+  document.getElementById("gridTbl").innerHTML=h+"</tbody>";
+}
+
+/* ===== 컨트롤 ===== */
+const nSlider=document.getElementById("nSlider");
+function slToN(v){return NMAX*v/100;}
+function nToSl(n){return Math.round(n/NMAX*100);}
+nSlider.addEventListener("input",e=>{n_cur=slToN(+e.target.value);render();});
+// (onTarget 제거 0812 — ③ 목표%ile 단일 슬라이더 폐지·셀별 그리드(buildGrid3)로 대체)
+// ①→③: Pay Band 화면 목표%ile(등급별) → ③ TARGET·재계산·효과카드 (값 다를 때만 = 순환 차단)
+window.__setTgt1=function(tr,t){const T=TARGET[tr];if(T.G1===t.G1&&T.G2===t.G2&&T.G3===t.G3)return;
+  T.G1=t.G1;T.G2=t.G2;T.G3=t.G3;rebuildBands();const o=optimalN(tie);n_cur=o.n;nSlider.value=nToSl(o.n);
+  if(track===tr&&typeof buildGrid3==="function")buildGrid3();   // ③ 셀별 그리드 재렌더
+  render();};
+// ③ 목표%ile 셀별 그리드 (① Pay Band 셀별과 동형 · 직급별 G1/G2/G3 · TARGET 직접 편집)
+const grid3El=document.getElementById("grid3");
+const LV3=["G1","G2","G3"];
+function buildGrid3(){
+  const T=TARGET[track];
+  grid3El.innerHTML=`<div></div>`+LV3.map(l=>`<div class="gh">${l}</div>`).join("")
+    +`<div class="gr">${track==="office"?"사무":"기술"}</div>`
+    +LV3.map(l=>`<input type="number" min="0" max="100" value="${T[l]}" data-k="${l}">`).join("");
+  grid3El.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",e=>{
+    const l=e.target.dataset.k, v=Math.max(0,Math.min(100,+e.target.value||0));
+    TARGET[track][l]=v; rebuildBands(); const o=optimalN(tie); n_cur=o.n; nSlider.value=nToSl(o.n); render();
+    if(window.__setTgt3)window.__setTgt3(track,{...TARGET[track]});   // ③→① 셀별 전파
+  }));
+}
+document.querySelectorAll('#trackTabs .tab').forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll('#trackTabs .tab').forEach(t=>t.classList.toggle("on",t===b));
+  track=b.dataset.track;buildGrid3();render();}));
+document.getElementById("srchIn").addEventListener("input",e=>{searchQ=e.target.value;
+  // 검색어가 다른 트랙에만 있으면 자동 전환
+  const q=searchQ.trim().toLowerCase();
+  if(q){const inCur=INDIV.some(p=>p.track===track&&p.code.toLowerCase().includes(q));
+    if(!inCur){const other=track==="office"?"tech":"office";
+      if(INDIV.some(p=>p.track===other&&p.code.toLowerCase().includes(q))){
+        track=other;document.querySelectorAll('#trackTabs .tab').forEach(t=>t.classList.toggle("on",t.dataset.track===other));}}}
+  render();});
+
+/* ===== 초기화 ===== */
+function fillStatic(){ // 표시 인원·현장 숫자 = 데이터 파생(하드코딩 아님)
+  document.getElementById("nOffice").textContent=INDIV.filter(p=>p.track==="office").length;
+  document.getElementById("nTech").textContent=INDIV.filter(p=>p.track==="tech").length;
+}
+refreshDerived();assignSur();fillStatic();
+// ===== ②→③ live 연결 훅 =====
+let _last23=null;
+let A_EOK=null, PROMO_EOK=null, PROMO_RATE=null;   // ②에서 받은 총재원 A(억)·승격재원(억)·승격인상률 — 비중·조정값 표시용
+window.__set23=function(o){
+  if(o.A!=null)A_EOK=o.A; if(o.promo!=null)PROMO_EOK=o.promo; if(o.rate!=null)PROMO_RATE=o.rate;
+  const key=o.share+'|'+o.fieldTot;
+  if(key===_last23)return;                 // 실제로 바뀔 때만 재계산(방어선 등 개인 인상재원 무관 조정엔 반응 안 함)
+  _last23=key; SHARE=o.share; FIELD_TOT=o.fieldTot; recompTOT();
+  const op=optimalN(tie); n_cur=op.n; nSlider.value=nToSl(op.n); render();
+};
+// 초기 동기화: ②의 현재 계산값을 단일 출처로 반영(② 슬라이더 기본값 = ③ 상수와 동일)
+if(window.__get2pool){const g=window.__get2pool();SHARE=g.share;FIELD_TOT=g.fieldTot;if(g.A!=null)A_EOK=g.A;if(g.promo!=null)PROMO_EOK=g.promo;if(g.rate!=null)PROMO_RATE=g.rate;recompTOT();_last23=g.share+'|'+g.fieldTot;}
+{const o=optimalN(tie);n_cur=o.n;nSlider.value=nToSl(o.n);}
+buildGrid3();
+render();
+
+})();
+
+/* ===================== ① Pay Band 데이터 설정 (IIFE 격리) ===================== */
+(function(){
+/* ===== 1-A peer 기업 (새 peer · 상장여부 · Tier 폐지) ===== */
+// [회사, 상장여부(o/x/""), 밴드사용, 최종수집(""=미수집), 상태]
+const CO=[
+ ["유원산업","","제외","","자사 · 분위표 제외(진단 대상)"],
+ ["해리아나","x","시장선","07-28","정상"],
+ ["에스비선보","x","시장선","07-28","= SB선보(별칭)"],
+ ["파나시아","x","시장선","07-28","정상"],
+ ["대양전기공업","o","시장선","07-28","정상"],
+ ["동화뉴텍","x","시장선","07-28","정상"],
+ ["케이프","o","시장선","07-28","정상"],
+ ["삼영엠텍","o","시장선","07-28","정상"],
+ ["삼영이엔씨","o","시장선","07-28","정상"],
+ ["훌루테크","x","시장선","07-28","정상"],
+ ["에스엔시스","o","제외","","크롤 데이터 없음 · 수집 skip"],
+ ["한라IMS","o","제외","","크롤 데이터 없음 · 수집 skip"],
+];
+const coBody=document.getElementById('coBody');
+function dotOf(band,date){if(band==='시장선')return date?'g':'a';return'n';}
+function lstTag(v){return v==='o'?'<span class="lst o">상장</span>':v==='x'?'<span class="lst x">비상장</span>':'<span class="lst x" style="opacity:.5">자사</span>';}
+function drawCO(){coBody.innerHTML=CO.map(c=>{
+  const [nm,lst,band,date,note]=c;
+  const opt=v=>`<option${band===v?' selected':''}>${v}</option>`;
+  return `<tr${band==='제외'?' class="off"':''}>
+    <td><b>${nm}</b></td>
+    <td>${lstTag(lst)}</td>
+    <td><select class="bandsel">${opt('시장선')}${opt('제외')}</select></td>
+    <td style="color:var(--muted)">${date||'—'}</td>
+    <td><span class="dot ${dotOf(band,date)}"></span><span style="color:var(--muted);font-size:12px">${note}</span></td>
+  </tr>`;}).join('');
+  document.querySelectorAll('.bandsel').forEach(s=>s.addEventListener('change',bandCount));}
+function bandCount(){
+  const sels=[...document.querySelectorAll('.bandsel')];
+  sels.forEach(s=>{const tr=s.closest('tr');tr.classList.toggle('off',s.value==='제외');});
+}
+drawCO();bandCount();
+/* ===== 모달 (급여항목·인원·회사명) — 예시 ===== */
+const SAMPLE_COLS=["성과수당","복지포인트"];
+function buildCls(cols){const body=document.getElementById('clsList');
+  body.innerHTML=cols.map((c,i)=>`<div class="clsrow"><div class="cn">${c}<span class="note">· 분류표에 없음</span></div>
+    <div class="classify"><label><input type="radio" name="cls${i}" value="포함"> 기본연봉 포함</label><label><input type="radio" name="cls${i}" value="제외"> 제외</label></div></div>`).join('');
+  document.getElementById('clsCount').textContent=cols.length;
+  body.querySelectorAll('input').forEach(r=>r.addEventListener('change',()=>{
+    const rows=[...document.querySelectorAll('#clsList .clsrow')];
+    document.getElementById('clsSave').disabled=!(rows.length&&rows.every(r=>r.querySelector('input:checked')));}));}
+function openM(id){document.getElementById(id).style.display='flex';}
+function closeM(id){document.getElementById(id).style.display='none';}
+let modalQueue=[];
+function nextModal(){if(modalQueue.length){openM(modalQueue.shift());}}
+document.getElementById('previewCls').addEventListener('click',()=>{buildCls(SAMPLE_COLS);openM('clsModal');});
+document.getElementById('clsCancel').addEventListener('click',()=>{closeM('clsModal');nextModal();});
+document.getElementById('clsSave').addEventListener('click',()=>{closeM('clsModal');nextModal();});
+
+const PER_ROWS=[["이성일","임원 · 경영기획실"],["송경의","임원 · 생산관리"],["황용운","임원 · AS"]]; // AS팀은 자동 사무라 팝업 안 뜸 · 임원만 개인별
+function buildPer(){const body=document.getElementById('perList');
+  body.innerHTML=PER_ROWS.map((r,i)=>`<div class="clsrow perrow"><div class="cn">${r[0]}<span class="note">· ${r[1]} · 사원코드로 식별</span></div>
+    <div style="margin-top:8px"><select class="persel"><option value="">직군 선택…</option><option>사무</option><option>기술</option><option>현장</option><option>제외</option></select></div></div>`).join('');
+  body.querySelectorAll('select').forEach(s=>s.addEventListener('change',()=>{
+    const rows=[...document.querySelectorAll('#perList .perrow')];
+    document.getElementById('perSave').disabled=!(rows.length&&rows.every(r=>r.querySelector('select').value));}));}
+document.getElementById('previewPer').addEventListener('click',()=>{buildPer();openM('perModal');});
+document.getElementById('recPay').addEventListener('change',e=>{document.getElementById('recRateBox').style.display=e.target.value==='일괄 인상률 입력'?'block':'none';});
+document.getElementById('recBonus').addEventListener('change',e=>{document.getElementById('recBonusBox').style.display=e.target.value==='직접 금액 입력'?'block':'none';});
+document.getElementById('previewRec').addEventListener('click',()=>openM('recModal'));
+document.getElementById('previewExc').addEventListener('click',()=>openM('excModal'));
+document.getElementById('excOk').addEventListener('click',()=>closeM('excModal'));
+/* ===== 인원예외 내려받기 (현재 인원예외.csv 정적 스냅샷 · 목업 시연 · 실 연동은 엔지니어) ===== */
+const EXC_CSV="사원코드,이름,직군,사유\n21040104,송경의,생산,임원 — 실소속 품질보증부(→생산 통합)\n24120101,이성일,경영지원,임원 — 실소속 경영기획실\n19061003,황용운,생산,AS팀 — 필드엔지니어\n24061701,윤재성,생산,AS팀 — 필드엔지니어\n24070101,김미지,영업,AS팀 — 내근\n24040801,이도영,영업,AS팀 — 내근\n";
+document.getElementById('dlExc').addEventListener('click',()=>{const blob=new Blob(['﻿'+EXC_CSV],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='인원예외.csv';a.click();URL.revokeObjectURL(a.href);});
+document.getElementById('previewVal').addEventListener('click',()=>openM('valModal'));
+document.getElementById('valOk').addEventListener('click',()=>closeM('valModal'));
+document.getElementById('recCancel').addEventListener('click',()=>{closeM('recModal');nextModal();});
+document.getElementById('recSave').addEventListener('click',()=>{closeM('recModal');nextModal();});
+document.getElementById('perCancel').addEventListener('click',()=>closeM('perModal'));
+document.getElementById('perSave').addEventListener('click',()=>closeM('perModal'));
+
+const NAME_ROWS=[["SB선보","에스비선보"],["대양양전기공업","대양전기공업"]];
+function buildName(){const body=document.getElementById('nameList');const MASTER=CO.map(c=>c[0]);
+  body.innerHTML=NAME_ROWS.map(r=>`<div class="clsrow namerow"><div class="cn">크롤명: ${r[0]}<span class="note">· 정확히 일치 없음</span></div>
+    <div style="margin-top:8px"><select class="namesel"><option value="">처리 선택…</option><optgroup label="기존 회사의 별칭으로 등록">${MASTER.map(m=>`<option>${m}</option>`).join("")}</optgroup><option>신규 회사로 추가</option></select></div>
+    <div class="lstbox" style="display:none;margin-top:8px"><span class="note">상장여부 · 크롤에 없어 직접 확인</span><br><select class="lstsel"><option value="">상장여부 선택…</option><option value="o">상장</option><option value="x">비상장</option></select></div></div>`).join('');
+  const refresh=()=>{const rows=[...document.querySelectorAll('#nameList .namerow')];
+    document.getElementById('nameSave').disabled=!(rows.length&&rows.every(r=>{
+      const proc=r.querySelector('.namesel').value;if(!proc)return false;
+      return proc==='신규 회사로 추가'?!!r.querySelector('.lstsel').value:true;}));};
+  body.querySelectorAll('.namesel').forEach(s=>s.addEventListener('change',()=>{
+    const row=s.closest('.namerow'),box=row.querySelector('.lstbox'),isNew=s.value==='신규 회사로 추가';
+    box.style.display=isNew?'block':'none';if(!isNew)row.querySelector('.lstsel').value='';refresh();}));
+  body.querySelectorAll('.lstsel').forEach(s=>s.addEventListener('change',refresh));}
+document.getElementById('crawlFile').addEventListener('change',()=>{buildName();openM('nameModal');});
+document.getElementById('nameCancel').addEventListener('click',()=>closeM('nameModal'));
+document.getElementById('nameSave').addEventListener('click',()=>closeM('nameModal'));
+/* ===== 1-C 매핑 내려받기 (현재 매핑 정적 스냅샷 · 목업 시연 · 실 연동은 엔지니어) ===== */
+const MAP_CSV={dlJikgun:{f:"직군매핑.csv",t:"구분,원본값,유원직군,비고\n시장(사람인),건축/설계,기술,기술직 시장(설계정본 §6-1 J-07/08)\n시장(사람인),연구/R&D,기술,기술직 시장(설계정본 §6-1 J-09)\n시장(사람인),생산/제조,제외,\"0724 B: 현장 진단 제외(line585)·생산관리/품질 사무직은 사무 blend로 비교. 구 '생산'\"\n시장(사람인),유통/무역,사무,구 '구매'\n시장(사람인),영업/제휴,사무,구 '영업'\n시장(사람인),고객상담,사무,구 '영업'\n시장(사람인),경영/기획,사무,구 '경영지원'\n시장(사람인),사무/보조,사무,구 '경영지원'\n시장(사람인),교육,사무,구 '경영지원'\n시장(사람인),IT/인터넷,제외,유원 해당 조직 없음\n시장(사람인),디자인,제외,유원 해당 조직 없음\n시장(사람인),마케팅/홍보,제외,유원 해당 조직 없음\n시장(사람인),미디어,제외,유원 해당 조직 없음\n시장(사람인),사회복지,제외,유원 해당 조직 없음\n시장(사람인),서비스,제외,유원 해당 조직 없음\n시장(사람인),의료/의약,제외,유원 해당 조직 없음\n시장(사람인),전문/특수직,제외,\"포괄 직군, 조직 불명확\"\n시장(사람인),전체,전체,회사 전체 평균. 직군 분위표에는 사용 안 함\n유원(부서),기술부,기술,설계정본 §6-1 기술직(11)\n유원(부서),기술연구소,기술,설계정본 §6-1 기술직(9)\n유원(부서),Q.A부,사무,\"품질→사무(설계정본 §6-1). 구 '생산'\"\n유원(부서),생산관리팀,사무,\"생산지원→사무(설계정본 §6-1). 구 '생산'\"\n유원(부서),조달부,사무,구 '구매'\n유원(부서),물류관리팀,사무,구 '구매'\n유원(부서),영업부,사무,구 '영업'\n유원(부서),해외영업팀,사무,구 '영업'\n유원(부서),상해 대표처,사무,구 '영업'\n유원(부서),경영기획실,사무,구 '경영지원'\n유원(부서),AS팀,사무,\"전원 사무(영업·서비스). 설계정본 §6-1(§327): 필드엔지니어도 기술직 아님(도면 소비·필드 수리)\"\n유원(부서),임원,임원,\"E1/E2 별도 밴드·3분 진단 제외. 개인별 직군(황용운=생산 등)은 성과급/재원용이지 밴드용 아님\"\n"},dlJikgeup:{f:"직급매핑.csv",t:"구분,원본값,등급,비고\n시장(사람인),부장,G3,G1=최하·G2=중간·G3=최상 (옛 하/중/상)\n시장(사람인),차장,G3,\n시장(사람인),과장,G2,\n시장(사람인),대리,G2,\n시장(사람인),주임,G1,\n시장(사람인),사원-대졸(4년),G1,\n시장(사람인),\"사원-대졸(2,3년)\",G1,\n시장(사람인),사원 (고졸),G1,\n유원사무,부장,G3,임원 직급 포함\n유원사무,차장,G3,임원 직급 포함\n유원사무,상무,G3,임원 직급 포함\n유원사무,실장(이사),G3,임원 직급 포함\n유원사무,이사보,G3,임원 직급 포함\n유원사무,과장,G2,\n유원사무,대리,G2,\n유원사무,계장,G1,\n유원사무,사원,G1,\n유원사무,대표이사,제외,최고경영진 제외\n유원사무,부사장,제외,최고경영진 제외\n유원생산,기장,G3,현장 생산직 별도 track (기장=G3·반장=G2·사원=G1)\n유원생산,반장,G2,현장 생산직 별도 track\n유원생산,사원,G1,현장 생산직 별도 track\n유원생산,사원(기원),G1,현장 생산직 별도 track\n"}};
+['dlJikgun','dlJikgeup'].forEach(id=>{const b=document.getElementById(id);if(!b)return;b.addEventListener('click',()=>{const m=MAP_CSV[id];const blob=new Blob(['\ufeff'+m.t],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=m.f;a.click();URL.revokeObjectURL(a.href);});});
+document.querySelectorAll('#dtab-pb .dltpl').forEach(b=>b.addEventListener('click',()=>{
+  const blob=new Blob(['﻿'+b.dataset.h+'\n'],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=b.dataset.f;a.click();URL.revokeObjectURL(a.href);}));
+document.querySelectorAll('#dtab-pb .upcard').forEach(card=>{const inp=card.querySelector('input[type=file]');if(!inp)return;
+  inp.addEventListener('change',()=>{if(!inp.files.length)return;const st=card.querySelector('[data-status]');
+    if(st){st.className='spill';st.style.background='rgba(var(--ok),.15)';st.style.color='rgb(var(--ok))';st.textContent=inp.files.length>1?inp.files.length+'개 수령됨':'수령됨';}
+    if(card.hasAttribute('data-payroll')){modalQueue=['recModal'];buildCls(SAMPLE_COLS);openM('clsModal');}
+    if(card.hasAttribute('data-roster')){buildPer();openM('perModal');}});});
+
+/* ===== 1-C 매핑 (3분) ===== */
+const MAP_JG_MKT=[["건축/설계","기술"],["연구/R&D","기술"],["영업/제휴","사무"],["고객상담","사무"],["유통/무역","사무"],["경영/기획","사무"],["사무/보조","사무"],["교육","사무"],["생산/제조","현장(제외)"],["IT/인터넷","제외"],["디자인","제외"],["마케팅/홍보","제외"],["미디어","제외"],["사회복지","제외"],["서비스","제외"],["의료/의약","제외"],["전문/특수직","제외"],["전체","제외(회사평균)"]];
+const MAP_JG_UW=[["기술부","기술"],["기술연구소","기술"],["영업부","사무"],["해외영업팀","사무"],["상해 대표처","사무"],["경영기획실","사무"],["조달부","사무"],["물류관리팀","사무"],["Q.A부(품질)","사무"],["생산관리팀","사무"],["AS팀","사무"],["VB","현장(제외)"],["기계반","현장(제외)"],["전장반","현장(제외)"],["제관반","현장(제외)"],["조립반","현장(제외)"],["필터반","현장(제외)"],["임원","확인필요"]];
+const MAP_LV=[["부장","G3"],["차장","G3"],["과장","G2"],["대리","G2"],["주임","G1"],["사원-대졸(4년)","G1"],["사원-대졸(2,3년)","G1"],["사원 (고졸)","G1"]];
+const JG3=["사무","기술","현장(제외)","제외","제외(회사평균)"];
+function mapRows(rows,opts){return `<table class="tbl2"><tbody>`+rows.map(r=>{
+  const flag=r[1]==="확인필요";
+  const cell=flag?`<span class="fl">확인필요</span>`:opts?`<select>`+opts.map(o=>`<option${o===r[1]?" selected":""}>${o}</option>`).join("")+`</select>`:r[1];
+  return `<tr><td>${r[0]}</td><td style="text-align:right">${cell}</td></tr>`;}).join("")+`</tbody></table>`;}
+document.getElementById("mapJgMkt").innerHTML=mapRows(MAP_JG_MKT,JG3);
+document.getElementById("mapJgUw").innerHTML=mapRows(MAP_JG_UW,JG3);
+document.getElementById("mapLv").innerHTML=mapRows(MAP_LV,["G1","G2","G3","제외"]);
+const MAP_LV_UW=[["사무 부장","G3"],["사무 차장","G3"],["사무 상무","G3"],["사무 실장(이사)","G3"],["사무 이사보","G3"],["사무 과장","G2"],["사무 대리","G2"],["사무 계장","G1"],["사무 사원","G1"],["사무 대표이사","제외"],["사무 부사장","제외"],["생산 기장","G3"],["생산 반장","G2"],["생산 사원","G1"],["생산 사원(기원)","G1"]];
+document.getElementById("mapLvUw").innerHTML=mapRows(MAP_LV_UW,["G1","G2","G3","제외"]);
+document.getElementById("saveMap").addEventListener('click',function(){const t=this.textContent;this.textContent='저장됨 ✓ (목업)';this.disabled=true;setTimeout(()=>{this.textContent=t;this.disabled=false;},1600);});
+
+/* ===== 데이터 설정 상단 탭 (②③ / ①) ===== */
+document.querySelectorAll('#dataTabs .tab').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#dataTabs .tab').forEach(t=>t.classList.toggle('on',t===b));
+  const v=b.dataset.dtab;
+  document.getElementById('dtab-fin').hidden = v!=='fin';
+  document.getElementById('dtab-pb').hidden  = v!=='pb';
+  document.getElementById('dtab-perf').hidden = v!=='perf';
+}));
+})();
+
+/* ===================== ① Pay Band 결과·시뮬 (IIFE 격리) ===================== */
+(function(){
+/* ===== 데이터 = ① 프로토타입 v2 새 peer(0728) 재산출 실값 ===== */
+// [Min, P25, P50, P75, Max, 유원기본연봉중위, N유원, N시장]
+const CELLS={
+ office:{label:"사무", d:{
+   "하":[2877,3458,3796,4388,5837, 3346,16,168],
+   "중":[4045,4590,5094,6031,7392, 3978,17, 84],
+   "상":[5265,5784,6322,7687,10284, 4673,11, 84]}, distNote:"사무 44명"},
+ tech:{label:"기술", d:{
+   "하":[2950,3581,3968,4516,5909, 3435,10, 64],
+   "중":[4269,4856,5414,6494,7570, 4212, 8, 32],
+   "상":[5767,6302,6911,8341,10010, 5026, 6, 32]}, distNote:"기술 24명"},
+};
+const TARGET_DEF={office:{하:50,중:55,상:60}, tech:{하:50,중:55,상:60}};
+const HANCE={하:9,중:11,상:12};
+const LV=["하","중","상"];
+const lvLabel={하:"G1",중:"G2",상:"G3"};
+
+let track="office", i_rate=0.0462;  // i_rate=밴드_i=적정인상률 연동(내부 결정·유원 조정 아님·0807). ②의 적정인상률(현 4.62%) 그대로
+const POL={
+ office:{target:{...TARGET_DEF.office}, progMode:"산출", anchor:"중", P:0.12, base:null},
+ tech:{target:{...TARGET_DEF.tech}, progMode:"산출", anchor:"중", P:0.12, base:null},
+};
+function pol(){return POL[track];}
+function curState(){const p=pol();return {track,i_rate,target:{...p.target},progMode:p.progMode,anchor:p.anchor,P:p.P};}
+
+function pctToVal(five,p){const xs=[0,25,50,75,100];if(p<=0)return five[0];if(p>=100)return five[4];
+  for(let i=0;i<4;i++){if(p<=xs[i+1]){const t=(p-xs[i])/(xs[i+1]-xs[i]);return five[i]+(five[i+1]-five[i])*t;}}}
+function valToPct(five,v){const xs=[0,25,50,75,100];if(v<=five[0])return 0;if(v>=five[4])return 100;
+  for(let i=0;i<4;i++){if(v<=five[i+1]){const t=(v-five[i])/(five[i+1]-five[i]);return xs[i]+(xs[i+1]-xs[i])*t;}}}
+function zone4(pay,b){if(pay<b.min)return"Green";if(pay>b.max)return"Red";return pay<b.mid?"하":"상";}
+const ZC={Green:"crit","하":"warn","상":"ok",Red:"purple"};
+const ZT={Green:"밴드 미달",하:"하",상:"상",Red:"밴드 초과"};
+
+function computeAll(st){
+  const T=CELLS[st.track], out={};
+  // 1단계 midpoint
+  const mid1={};
+  LV.forEach(lv=>{mid1[lv]=pctToVal(T.d[lv].slice(0,5), st.target[lv]);});
+  const mids={...mid1};
+  if(st.progMode==="정책"&&st.P){const asc=["하","중","상"],ai=asc.indexOf(st.anchor),am=mid1[st.anchor];
+    asc.forEach((lv,i)=>{mids[lv]=am*Math.pow(1+st.P,i-ai);});}
+  LV.forEach(lv=>{
+    const arr=T.d[lv], five=arr.slice(0,5), uwon=arr[5], nUw=arr[6], nMkt=arr[7];
+    const mid=mids[lv], sMid=five[2];
+    const RS=Math.pow(1+st.i_rate,HANCE[lv])-1;
+    const min=2*mid/(2+RS), max=min*(1+RS);
+    const z=zone4(uwon,{min,mid,max});
+    out[lv]={five,uwon,nUw,nMkt,mid,mid1:mid1[lv],min,max,RS,sMid,p:st.target[lv],
+      policyMult:mid/sMid, compa:uwon/mid, pctile:valToPct(five,uwon), zone:z, flags:[]};
+  });
+  // overlap (상위=상, 하위=중 ; 상위=중,하위=하)
+  const order=["상","중","하"];
+  for(let i=0;i<2;i++){const up=out[order[i]],lo=out[order[i+1]];
+    const denom=lo.max-lo.min, ov=denom?((lo.max-up.min)/denom*100):0;
+    if(ov>100)up.flags.push("과다겹침");
+    up.overlapWith={lv:order[i+1],pct:ov};
+    up.progWith={lv:order[i+1],pct:(up.mid/lo.mid-1)*100};
+  }
+  return out;
+}
+// 개인 4구간 분포 — ⚠목업 전용 근사(정규근사로 흩뿌림). 실제 화면은 엔진의 개인별 밴드위치 실집계를 읽어 렌더(별도 산식 금지 · 개발요청서①§10-0)
+function erf(x){const t=1/(1+.3275911*Math.abs(x));const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x);return x>=0?y:-y;}
+const cdf=z=>.5*(1+erf(z/Math.SQRT2));
+function dist4(b){const sd=b.uwon*.09,n=b.nUw;
+  const g=Math.round(n*cdf((b.min-b.uwon)/sd));
+  const rd=Math.round(n*(1-cdf((b.max-b.uwon)/sd)));
+  const midpt=b.uwon<b.mid; let lo,hi;
+  const inside=Math.max(0,n-g-rd);
+  if(midpt){lo=inside;hi=0;}else{hi=inside;lo=0;}
+  return {Green:g,하:lo,상:hi,Red:rd};
+}
+
+const fmt=n=>n==null?"—":Math.round(n).toLocaleString();
+const cellLabel=lv=>CELLS[track].label+" "+lvLabel[lv];
+function heatBg(z,compa){const c=ZC[z];let a=z==="Green"?Math.max(.25,Math.min(.82,(0.92-compa)/0.32*.7+.25)):z==="상"?.5:.6;return`rgba(var(--${c}),${a.toFixed(2)})`;}
+function pad2(n){return String(n).padStart(2,"0");}
+function runName(){const d=new Date();return`PayBand_${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}.xlsx`;}
+
+function render(){
+  const st=curState(), cur=computeAll(st);
+
+  // 밴드 차트
+  const W=920,H=350,padL=52,padB=46,padT=14,padR=10;
+  // Y축 = 목표%ile 슬라이더 전 범위(25~90)를 미리 담는 고정 프레임. 축이 안 움직이므로 목표%ile을 올리면 밴드가 위로 이동하는 게 보이고, 그래도 어떤 값도 차트를 벗어나지 않음
+  const _frameVals=tgt=>{const s2={track:st.track,i_rate:st.i_rate,target:{하:tgt,중:tgt,상:tgt},progMode:st.progMode,anchor:st.anchor,P:st.P},c2=computeAll(s2),vs=[];
+    LV.forEach(lv=>{const b=c2[lv];vs.push(b.min,b.max,b.uwon);if(s2.progMode==="정책"&&s2.P){const m=2*b.mid1/(2+b.RS);vs.push(m,m*(1+b.RS),b.mid1);}});return vs;};
+  let _vals=[..._frameVals(90),..._frameVals(25)];
+  LV.forEach(lv=>{const b=cur[lv];_vals.push(b.min,b.max,b.uwon);if(st.progMode==="정책"&&st.P){const m=2*b.mid1/(2+b.RS);_vals.push(m,m*(1+b.RS),b.mid1);}});
+  const _vmin=Math.min(..._vals),_vmax=Math.max(..._vals),_pad=Math.max(300,(_vmax-_vmin)*0.06);
+  const lo=Math.floor((_vmin-_pad)/500)*500, hi=Math.ceil((_vmax+_pad)/500)*500;
+  const y=v=>padT+(H-padT-padB)*(1-(v-lo)/(hi-lo));
+  let bw=70,gIn=40,parts=[],xt=[];
+  const tw=LV.length*bw+(LV.length-1)*gIn;
+  let x=padL+Math.max(6,(W-padL-padR-tw)/2);
+  LV.forEach(lv=>{const b=cur[lv],cx=x+bw/2,zc=ZC[b.zone];
+    parts.push(`<rect x="${x}" y="${y(b.max).toFixed(1)}" width="${bw}" height="${(y(b.min)-y(b.max)).toFixed(1)}" rx="5" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.2"/>`);
+    parts.push(`<line x1="${x-1}" x2="${x+bw+1}" y1="${y(b.mid).toFixed(1)}" y2="${y(b.mid).toFixed(1)}" stroke="var(--accent)" stroke-width="1.6"/>`);
+    if(st.progMode==="정책"){const min1=2*b.mid1/(2+b.RS),max1=min1*(1+b.RS);
+      parts.push(`<rect x="${x+3}" y="${y(max1).toFixed(1)}" width="${bw-6}" height="${(y(min1)-y(max1)).toFixed(1)}" rx="4" fill="none" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="4 3"/>`);
+      parts.push(`<line x1="${x+3}" x2="${x+bw-3}" y1="${y(b.mid1).toFixed(1)}" y2="${y(b.mid1).toFixed(1)}" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="4 3"/>`);}
+    parts.push(`<circle cx="${cx}" cy="${y(b.uwon).toFixed(1)}" r="5" fill="rgb(var(--${zc}))" stroke="var(--surface)" stroke-width="1.4"/>`);
+    parts.push(`<text x="${cx}" y="${y(b.uwon)-9}" text-anchor="middle" font-size="10" fill="rgb(var(--${zc}))" font-weight="700">${ZT[b.zone]}</text>`);
+    xt.push(`<text x="${cx}" y="${H-padB+16}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${lvLabel[lv]}</text>`);
+    xt.push(`<text x="${cx}" y="${H-padB+31}" text-anchor="middle" font-size="10" fill="var(--muted)">${CELLS[track].label}</text>`);
+    x+=bw+gIn;});
+  const gstep=(hi-lo)>9000?2000:((hi-lo)>4500?1000:500);
+  let grid="";for(let v=Math.ceil(lo/gstep)*gstep;v<=hi;v+=gstep)grid+=`<line x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${padL-8}" y="${y(v)+3.5}" text-anchor="end" font-size="10" fill="var(--faint)" font-family="var(--mono)">${v.toLocaleString()}</text>`;
+  document.getElementById("pbChart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pay Band 차트">${grid}${parts.join("")}${xt.join("")}</svg>`;
+
+  // 히트맵
+  let h=LV.map(l=>`<div class="hh">${lvLabel[l]}</div>`).join("");
+  h+=LV.map(lv=>{const b=cur[lv];
+    return `<div class="hc" style="background:${heatBg(b.zone,b.compa)}"><div class="c">${b.compa.toFixed(2)}</div><div class="t">${ZT[b.zone]}</div></div>`;}).join("");
+  document.getElementById("heat").innerHTML=h;
+
+  // 분포
+  document.getElementById("pbDist").innerHTML=LV.map(lv=>{const b=cur[lv],d=dist4(b),tot=Math.max(1,b.nUw);
+    const seg=(v,c)=>v?`<i style="width:${v/tot*100}%;background:rgb(var(--${c}))"></i>`:"";
+    const num=(v,c)=>v?`<span style="width:${v/tot*100}%;color:rgb(var(--${c}))">${v}</span>`:"";
+    return `<div class="row"><span>${lvLabel[lv]}</span><div class="dcol"><div class="dbar">${seg(d.Green,"crit")}${seg(d.하,"warn")}${seg(d.상,"ok")}${seg(d.Red,"purple")}</div><div class="dnums">${num(d.Green,"crit")}${num(d.하,"warn")}${num(d.상,"ok")}${num(d.Red,"purple")}</div></div></div>`;}).join("");
+
+  // 셀별 표
+  let t=`<thead><tr><th class="l">직급</th><th>목표%ile</th><th>시장선</th><th>정책배수</th><th>Min</th><th>Mid</th><th>Max</th><th>Spread%</th><th>Overlap<br>(하위와)</th><th>Prog%<br>(하위와)</th><th>n</th><th>밴드compa</th><th>유원%ile</th><th class="l">판정</th><th class="l">플래그</th><th class="num">ΔMid</th></tr></thead><tbody>`;
+  LV.forEach(lv=>{const b=cur[lv],zc=ZC[b.zone];
+    const pill=`<span class="pill" style="background:rgba(var(--${zc}),.16);color:rgb(var(--${zc}))">${ZT[b.zone]}</span>`;
+    const ovc=b.overlapWith?Math.round(b.overlapWith.pct)+"%":"—";
+    const pgc=b.progWith?Math.round(b.progWith.pct)+"%":"—";
+    const fls=(b.flags||[]).map(f=>`<span class="fl">${f}</span>`).join(" ")||`<span class="flat">—</span>`;
+    const dM=Math.round(b.mid-b.mid1), dMs=st.progMode!=="정책"?"—":(dM>0?"+"+fmt(dM):dM<0?"−"+fmt(-dM):"0");
+    t+=`<tr><td class="l">${lvLabel[lv]}</td><td class="num">${b.p}</td><td class="num">${fmt(b.sMid)}</td><td class="num">${b.policyMult.toFixed(2)}</td><td class="num">${fmt(b.min)}</td><td class="num">${fmt(b.mid)}</td><td class="num">${fmt(b.max)}</td><td class="num">${Math.round(b.RS*100)}</td><td class="num">${ovc}</td><td class="num">${pgc}</td><td class="num">${b.nUw}</td><td class="num">${b.compa.toFixed(2)}</td><td class="num">${Math.round(b.pctile)}</td><td class="l">${pill}</td><td class="l">${fls}</td><td class="num">${dMs}</td></tr>`;});
+  document.getElementById("pbTbl").innerHTML=t+"</tbody>";
+
+  // audit
+  const items=[];
+  const greenN=LV.filter(lv=>cur[lv].zone==="Green").length;
+  const redN=LV.filter(lv=>cur[lv].zone==="Red").length;
+  items.push(`<li class="${greenN?'crit':'ok'}"><span class="tag">저보상</span><div><b>${greenN}개 칸</b> 밴드 미달</div></li>`);
+  if(redN)items.push(`<li class="purple"><span class="tag">밴드 초과</span><div><b>${redN}개 칸</b>이 Max 초과 — 성과로 갈라 처리·공통 일시금(설계정본 §2-11 결정54).</div></li>`);
+  let mono=true;for(let i=0;i<2;i++){if(!(cur[["상","중","하"][i]].mid>=cur[["상","중","하"][i+1]].mid))mono=false;}
+  items.push(mono?`<li class="ok"><span class="tag">등급 역전</span><div>없음 — G3 ≥ G2 ≥ G1 Midpoint 유지.</div></li>`:`<li class="crit"><span class="tag">등급 역전</span><div>Midpoint 역전 — 정책값 재점검.</div></li>`);
+  {const _au=document.getElementById("audit");if(_au)_au.innerHTML=items.join("");}  // 점검·경고 카드 제거돼도 안전(§0809)
+  pushTgtTo3();   // ①→③: 목표%ile 변경을 ③ 배분·효과카드에 전파
+}
+
+// 목표%ile 하나로 잇기 · ①↔③ 동기화 (값-감지 순환 차단)
+function pushTgtTo3(){ if(!window.__setTgt1)return;
+  ['office','tech'].forEach(tr=>window.__setTgt1(tr,{G1:POL[tr].target['하'],G2:POL[tr].target['중'],G3:POL[tr].target['상']})); }
+window.__setTgt3=function(tr,t){const pt=POL[tr].target;
+  if(pt['하']===t.G1&&pt['중']===t.G2&&pt['상']===t.G3)return;   // 변경 없으면 skip = 순환 차단
+  pt['하']=t.G1;pt['중']=t.G2;pt['상']=t.G3;
+  if(track===tr)buildGrid();   // ① 셀별 그리드 재렌더 (일괄 glV는 슬라이더 조작 시에만 표기)
+  render();};
+
+/* ===== 목표%ile 그리드 · 컨트롤 ===== */
+const gridEl=document.getElementById("grid");
+function buildGrid(){const p=pol();
+  gridEl.innerHTML=`<div></div>`+LV.map(l=>`<div class="gh">${lvLabel[l]}</div>`).join("")+`<div class="gr">${CELLS[track].label}</div>`+LV.map(l=>`<input type="number" min="0" max="100" value="${p.target[l]}" data-k="${l}">`).join("");
+  gridEl.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",e=>{pol().target[e.target.dataset.k]=Math.max(0,Math.min(100,+e.target.value||0));render();}));}
+document.getElementById("glob").addEventListener("input",e=>{const v=+e.target.value;document.getElementById("glV").textContent=v;LV.forEach(l=>pol().target[l]=v);buildGrid();render();});
+document.getElementById("progMode").addEventListener("change",e=>{pol().progMode=e.target.value;document.getElementById("progBox").style.display=e.target.value==="정책"?"block":"none";render();});
+document.getElementById("anchor").addEventListener("change",e=>{pol().anchor=e.target.value;render();});
+document.getElementById("pgVal").addEventListener("input",e=>{pol().P=+e.target.value/100;document.getElementById("pgV").textContent=e.target.value+"%";render();});
+
+function syncControls(){const p=pol();
+  document.getElementById("glob").value=50;document.getElementById("glV").textContent="";
+  document.getElementById("progMode").value=p.progMode;document.getElementById("progBox").style.display=p.progMode==="정책"?"block":"none";
+  document.getElementById("anchor").value=p.anchor;
+  const _pg=p.P==null?12:Math.round(p.P*100);document.getElementById("pgVal").value=_pg;document.getElementById("pgV").textContent=_pg+"%";
+  buildGrid();
+}
+document.querySelectorAll("#pbTrackTabs .tab").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("#pbTrackTabs .tab").forEach(t=>t.classList.toggle("on",t===b));
+  track=b.dataset.track;syncControls();render();}));
+["office","tech"].forEach(t=>{track=t;POL[t].base=curState();});track="office";
+syncControls();render();
+// ①→②③ live 연결: 사무·기술 기본연봉총액(검증 정답·억·26년테이블 60명 §18-7)을 ② base로 넘김 → ②가 __set23로 ③까지 전파 (a′·정답값 일원화 0809)
+const PB_BASE_ST=29.46;
+if(window.__set1base) window.__set1base(PB_BASE_ST);
+document.getElementById('openTbl').addEventListener('click',()=>{document.getElementById('pbTblModal').style.display='flex';});
+document.getElementById('pbTblOk').addEventListener('click',()=>{document.getElementById('pbTblModal').style.display='none';});
+})();
+
+/* ===================== ④ 성과급·총보상 (병합·IIFE 격리) ===================== */
+(function(){
+const G={
+  op:65.4, k:0.04,          // 억 · 재원율
+  baseTot:40.44, cap:0.125, // 기본연봉총액(억·설계정본 §6-10) · 성과급 재원 Cap(기본연봉총액 대비·슬라이더 10~15%·기본 12.5%)
+  srOn:true, gradeOn:false, // SR 명단 유무 · 업적등급 유무
+  SR0:0.53, TS0:2.086,      // 억 · 평년 baseline (SR재원 / 전사성과급)
+  fixTot:40.626, legal:0.386,  // 억 · 전사 고정급 / 법정변동(야근수당)
+  // 개인 성과급 실지급 baseline (만원 · 평년) + 평균 기본연봉·인원
+  pay:{
+    G3:{S:586,A:410,B:293,C:146, base:6198, n:14},
+    G2:{S:423,A:305,B:235,C:141, base:4973, n:26},
+    G1:{S:297,A:223,B:185,C:130, base:3926, n:20},
+    현장:{S:251,A:189,B:157,C:110, base:3327, n:33},
+  },
+  // Pay Mix baseline (억) — 사무 밴드 고정급 / 변동급(전사성과급 몫)
+  pm:{ G3:{fix:8.753,v0:0.464}, G2:{fix:12.95,v0:0.673}, G1:{fix:7.85,v0:0.397} },
+};
+const won=x=>Math.round(x).toLocaleString();
+const eok=x=>x.toFixed(2);
+
+function gCompute(){
+  const fundingRaw=Math.max(G.op,0)*G.k;    // 억 · 발생 재원(영업이익 × k)
+  const capAmt=G.baseTot*G.cap;              // 억 · Cap 상한(기본연봉총액 × Cap%)
+  const funding=Math.min(fundingRaw,capAmt); // 억 · Cap 적용(min) — 설계정본 §6-7·§6-14⑤ "초기 flat k + Cap"
+  const capped=fundingRaw>capAmt+1e-9;       // Cap 발동 여부
+  const trigOp=G.k>0?capAmt/G.k:0;           // Cap 발동 영업이익(억) = 상한 ÷ k
+  const sr=G.srOn?G.SR0:0;                   // 억 (Funding 무관 정액)
+  const ts=Math.max(funding-sr,0);           // 전사성과급(억) — 음수면 0 (손실 시 SR 별도 부담)
+  const s=G.TS0>0?ts/G.TS0:0;                // 재원 스케일(평년 대비)
+  return {funding,fundingRaw,capAmt,capped,trigOp,sr,ts,s};
+}
+
+/* ===== 2페이지 렌더 ===== */
+function gRenderResult(){
+  const c=gCompute();
+  // 재원 흐름 KPI
+  // 성과급 재원 카드 (원래 3줄)
+  document.getElementById('rFund').textContent=eok(c.funding)+'억';
+  document.getElementById('rSR').textContent=eok(c.sr)+'억';
+  document.getElementById('rTS').textContent=eok(c.ts)+'억';
+  // 정책 파라미터 optbox (발생 재원·Cap 상한·Funding·발동선)
+  const oFR=document.getElementById('oFundRaw'); if(oFR)oFR.textContent=eok(c.fundingRaw)+'억';
+  const oC=document.getElementById('oCap'); if(oC)oC.textContent=eok(c.capAmt)+'억';
+  const oF=document.getElementById('oFund'); if(oF)oF.textContent=eok(c.funding)+'억'+(c.capped?' ⚠':'');
+  const rSRn=document.getElementById('rSRnote');
+  if(c.sr>0 && c.funding<c.sr){
+    rSRn.innerHTML='<div class="warnbox"><span class="ic">⚠</span><div><b>성과급 총재원('+eok(c.funding)+'억)이 SR('+eok(c.sr)+'억)보다 작습니다.</b> 전사 성과급 = 0 (일반 성과급 미지급). SR '+eok(c.sr)+'억은 영업이익 밖에서 회사가 <b>별도 부담</b>(별도 부담액 '+eok(c.sr-c.funding)+'억).</div></div>';
+  } else {
+    rSRn.innerHTML = G.srOn ? '' :
+      '<div class="warnbox"><span class="ic">ℹ</span><div><b>SR 명단 없음 (빈 모드)</b> → SR 0 → 전사 성과급 = Funding 전액.</div></div>';
+  }
+
+  // Pay Mix
+  let pm='';
+  const rows=[['G3',G.pm.G3],['G2',G.pm.G2],['G1',G.pm.G1]];
+  rows.forEach(([k,d])=>{
+    const v=d.v0*c.s, tot=d.fix+v, pct=tot>0?v/tot*100:0;
+    const fw=d.fix/tot*100, vw=v/tot*100;
+    pm+=`<div class="pmrow"><span>${k}</span><div class="pmbar"><i class="fix" style="width:${fw}%"></i><i class="var" style="width:${vw}%"></i></div><span class="pmpct">${pct.toFixed(1)}%</span></div>`;
+  });
+  // 전사: 변동급 = 전사성과급 + SR = Funding
+  const vAll=c.ts+c.sr, totAll=G.fixTot+vAll, pctAll=totAll>0?vAll/totAll*100:0;
+  pm+=`<div class="pmrow" style="margin-top:2px;font-weight:650"><span>전사</span><div class="pmbar"><i class="fix" style="width:${G.fixTot/totAll*100}%"></i><i class="var" style="width:${vAll/totAll*100}%"></i></div><span class="pmpct"><b>${pctAll.toFixed(1)}%</b></span></div>`;
+  document.getElementById('gPmBody').innerHTML=pm;
+
+  // 개인 총보상 뷰 (드릴다운: 전사 → 밴드 → 개인)
+  gRenderTC();
+
+  // 총보상 종합 (전사) — 최종목업 재원배분 fSummary 양식(최상단 요약 바)
+  const gsk=(lab,val,col)=>`<div style="flex:1;min-width:120px"><div style="font-size:12px;color:var(--muted)">${lab}</div><div style="font-size:20px;font-weight:800${col?';color:'+col:''}">${val}</div></div>`;
+  document.getElementById('gSummary').innerHTML=
+    gsk('To-be 총보상 재원',eok(G.fixTot+vAll+G.legal)+'억','#2c9266')+
+    gsk('고정급',eok(G.fixTot)+'억')+
+    gsk('변동급 (성과급+SR)',eok(vAll)+'억')+
+    gsk('법정변동 (야근)',eok(G.legal)+'억');
+}
+
+/* ===== 개인 총보상 뷰 — 드릴다운(전사 → 밴드 → 개인) ===== */
+const gBands=['G3','G2','G1','현장'];
+const gBandLabel={G3:'사무·기술 G3 (차장·부장)',G2:'사무·기술 G2 (대리·과장)',G1:'사무·기술 G1 (사원·계장)','현장':'현장직'};
+const gTotN=()=>Object.values(G.pay).reduce((s,p)=>s+p.n,0);
+let gTC={level:'A',band:null,person:0};
+
+// 결정론적 의사난수(FNV-1a) — 겉보기 랜덤이되 재렌더해도 값 고정
+function gHash(s){let h=2166136261;for(let k=0;k<s.length;k++){h^=s.charCodeAt(k);h=Math.imul(h,16777619);}h^=h>>>16;h=Math.imul(h,2246822507);h^=h>>>13;h=Math.imul(h,3266489909);h^=h>>>16;return (h>>>0)/4294967296;}
+const gSkills=['NI','ME','EX'];                                    // EX 최상 · 실데이터 = 외부모듈(Optic·Pan M3)
+// 몰입유형 목업 분포 = 고몰입 30 / 일반 30 / 조용한사직 20 / 저몰입 20 (밴드별 정확 배분 + 결정론적 셔플) · 실데이터 = 외부모듈(EOS)
+function gEngageList(band,n){
+  const want=[['고몰입형',0.30],['일반형',0.30],['조용한사직',0.20],['저몰입형',0.20]];
+  const cnt=want.map(([e,p])=>({e,frac:n*p,c:Math.floor(n*p)}));
+  const rem=n-cnt.reduce((s,x)=>s+x.c,0);
+  cnt.slice().sort((a,b)=>(b.frac-b.c)-(a.frac-a.c)).slice(0,rem).forEach(x=>x.c++);        // 나머지 = 소수부 큰 순
+  const arr=[];cnt.forEach(x=>{for(let j=0;j<x.c;j++)arr.push(x.e);});
+  return arr.map((e,idx)=>({e,key:gHash('en'+band+idx)})).sort((a,b)=>a.key-b.key).map(x=>x.e);  // 결정론적 셔플
+}
+// 등급 목업 분포 = cap S10 / A20 / B60 / C10 (밴드별 정확 배분 + 결정론적 셔플 · tag로 업적/종합 시드 구분)
+function gGradeList(band,n,tag){
+  const want=[['S',0.10],['A',0.20],['B',0.60],['C',0.10]];
+  const cnt=want.map(([e,p])=>({e,frac:n*p,c:Math.floor(n*p)}));
+  const rem=n-cnt.reduce((s,x)=>s+x.c,0);
+  cnt.slice().sort((a,b)=>(b.frac-b.c)-(a.frac-a.c)).slice(0,rem).forEach(x=>x.c++);
+  const arr=[];cnt.forEach(x=>{for(let j=0;j<x.c;j++)arr.push(x.e);});
+  return arr.map((e,idx)=>({e,key:gHash(tag+band+idx)})).sort((a,b)=>a.key-b.key).map(x=>x.e);  // 결정론적 셔플
+}
+
+// 밴드별 개인 예시 명단 (결정론적 · 실데이터 연결 시 교체)
+function gRoster(band){
+  const c=gCompute(), p=G.pay[band], n=p.n;
+  const jikSeq = band==='현장'?['현장']:['사무','사무','사무','기술'];
+  const engageArr=gEngageList(band,n);
+  const gradeArr=G.gradeOn?gGradeList(band,n,'gr'):null;                // 업적등급 (성과급용·빈모드=전원 B)
+  const jongArr=gGradeList(band,n,'jong');                              // 종합등급 (평가등급·③에서 받아옴·표시용)
+  const rows=[];
+  for(let i=0;i<n;i++){
+    const base=Math.round(p.base + (i-(n-1)/2)*Math.round(p.base*0.02));   // 기본연봉 편차(예시)
+    const grade=gradeArr?gradeArr[i]:'B';   // 업적등급 (성과급 배분·빈모드=B) · 실데이터 = 평가시스템 업적
+    const jong=jongArr[i];                  // 종합등급 (평가등급·표시용) · 실데이터 = 파이프라인③
+    const perf=Math.round(p[grade]*c.s*base/p.base);   // 개인 성과급 = 밴드평균 × 재원스케일 × 개인기본연봉비
+    const raise=Math.round(base*0.03);                 // 올해 평가인상(예시)
+    const total=base+perf;                             // 총보상(직책·SR·야근 예시 0)
+    const jikgun=jikSeq[i%jikSeq.length];
+    const pctile=Math.round(22+(n>1?i/(n-1):0)*54);    // 시장대비 %ile(예시·기본연봉을 시장 분포에 대입)
+    const bandpos=Math.round(gHash('bp'+band+i)*88+6); // band 내 위치 %ile(예시·③ 점=수당 포함 연봉의 밴드 Min~Max 위치)
+    const skill=gSkills[Math.floor(gHash('sk'+band+i)*3)];        // 외부모듈 연결 시 교체(Optic·Pan M3)
+    const engage=engageArr[i];                                   // 외부모듈 연결 시 교체(EOS)
+    rows.push({code:`EX-${band}-${String(i+1).padStart(2,'0')}`,jikgun,base,grade,jong,raise,perf,total,pctile,bandpos,skill,engage});
+  }
+  return rows;
+}
+
+function gRenderTC(){
+  gCrumbsRender();
+  document.getElementById('gLvlA').hidden=gTC.level!=='A';
+  document.getElementById('gLvlB').hidden=gTC.level!=='B';
+  document.getElementById('gLvlC').hidden=gTC.level!=='C';
+  if(gTC.level==='A') gLvlARender();
+  else if(gTC.level==='B') gLvlBRender();
+  else gLvlCRender();
+}
+function gCrumbsRender(){
+  let h='';
+  if(gTC.level!=='A') h+=`<button class="backb" data-back>← 뒤로</button>`;
+  if(gTC.level!=='C'){
+    h+=`<span class="cr ${gTC.level==='A'?'cur':''}" data-lvl="A">전사 · ${gTotN()}명</span>`;
+    if(gTC.band){h+=`<span class="sepx">›</span><span class="cr ${gTC.level==='B'?'cur':''}" data-lvl="B">${gBandLabel[gTC.band]}</span>`;}
+  }
+  document.getElementById('gCrumbs').innerHTML=h;
+}
+function gLvlARender(){
+  const c=gCompute(); let h='';
+  gBands.forEach(b=>{
+    const p=G.pay[b];
+    const avgPerf=(G.gradeOn?(p.S*0.1+p.A*0.2+p.B*0.6+p.C*0.1):p.B)*c.s;
+    const avgTot=p.base+avgPerf;
+    h+=`<tr class="clk" data-band="${b}"><td class="l">${gBandLabel[b]}</td><td class="n">${p.n}</td><td class="n">${won(p.base)}</td><td class="n">${won(avgPerf)}</td><td class="n">${won(avgTot)}</td><td class="go">›</td></tr>`;
+  });
+  document.getElementById('gLvlABody').innerHTML=h;
+}
+function gLvlBRender(){
+  const rows=gRoster(gTC.band); let h='';
+  rows.forEach((r,i)=>{
+    const pct=gTC.band==='현장'?'<td class="n gray">–</td>':`<td class="n">${r.pctile}%</td>`;
+    const bpos=gTC.band==='현장'?'<td class="n gray">–</td>':`<td class="n">${r.bandpos}%</td>`;
+    h+=`<tr class="clk" data-person="${i}"><td class="l">${r.code}</td><td class="l">${r.jikgun}</td><td class="l">${r.skill}</td><td class="l">${r.engage}</td><td class="l">${r.jong}</td><td class="n">${won(r.base)}</td><td class="n">${won(r.perf)}</td><td class="n">${won(r.total)}</td>${pct}${bpos}<td class="go">›</td></tr>`;
+  });
+  document.getElementById('gLvlBBody').innerHTML=h;
+}
+function gLvlCRender(){
+  const rows=gRoster(gTC.band), r=rows[gTC.person]||rows[0];
+  const baseNow=r.base, raise=r.raise, raiseBefore=baseNow-raise, perf=r.perf;
+  const jikP=0, srP=0, legalP=0;
+  const fixL=baseNow+jikP, varL=perf+srP, legL=legalP;
+  const asis=Math.round(baseNow*0.10);   // 자녀·가족·명절상여(현행 유지·예시) · 실데이터 = As-is 급여에서
+  const totComp=fixL+varL+legL+asis;
+  const pp=x=>totComp>0?x/totComp*100:0;
+  document.getElementById('gTotBody').innerHTML=`
+    <tr><td class="l">인상 전 기본연봉</td><td class="n">${won(raiseBefore)}</td><td class="n gray"></td></tr>
+    <tr><td class="l">+ 올해 평가인상 <span class="gray">(평가등급 ${r.jong})</span></td><td class="n">+${won(raise)}</td><td class="n gray"></td></tr>
+    <tr><td class="l">직책수당</td><td class="n gray">0 (직책 없음)</td><td class="n gray"></td></tr>
+    <tr style="background:var(--surface-2)"><td class="l"><b>고정급 계</b></td><td class="n"><b>${won(fixL)}</b></td><td class="n"><b>${pp(fixL).toFixed(1)}%</b></td></tr>
+    <tr><td class="l">개인 성과급 <span class="gray">(${G.gradeOn?r.grade:'B'})</span></td><td class="n">+${won(perf)}</td><td class="n gray"></td></tr>
+    <tr><td class="l">개인 SR</td><td class="n gray">0 (비대상)</td><td class="n gray"></td></tr>
+    <tr style="background:var(--surface-2)"><td class="l"><b>변동급 계</b></td><td class="n"><b>${won(varL)}</b></td><td class="n"><b>${pp(varL).toFixed(1)}%</b></td></tr>
+    <tr><td class="l">야근수당 (법정변동)</td><td class="n gray">0</td><td class="n">${pp(legL).toFixed(1)}%</td></tr>
+    <tr><td class="l gray">자녀·가족·명절상여 <span class="gray">(현행 유지)</span></td><td class="n gray">${won(asis)}</td><td class="n gray">${pp(asis).toFixed(1)}%</td></tr>
+    <tr class="total"><td class="l"><b>총보상</b></td><td class="n"><b>${won(totComp)}</b></td><td class="n"><b>100%</b></td></tr>`;
+  document.getElementById('gTotStack').innerHTML=`<i class="s1" style="width:${pp(fixL)}%"></i><i class="s2" style="width:${pp(varL)}%"></i><i class="s3" style="width:${pp(legL)}%"></i><i class="s4" style="width:${pp(asis)}%"></i>`;
+  document.getElementById('gTotStackPct').textContent=`변동 ${pp(varL).toFixed(1)}%`;
+  const wrap=document.getElementById('gPctWrap');
+  const pJik=gBandLabel[gTC.band].replace('사무·기술 ','');
+  const attr=`<div class="mkt">
+      <div class="mkttitle">개인 정보</div>
+      <div class="rowbtwn" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="pblab">이름</span><span style="font-weight:650;font-size:13px">${r.code}</span></div>
+      <div class="rowbtwn" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="pblab">직급</span><span style="font-weight:650;font-size:13px">${pJik}</span></div>
+      <div class="rowbtwn" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="pblab">스킬수준</span><span style="font-weight:650;font-size:13px">${r.skill}</span></div>
+      <div class="rowbtwn" style="padding:7px 0"><span class="pblab">몰입유형</span><span style="font-weight:650;font-size:13px">${r.engage}</span></div>
+    </div>`;
+  const confirmBtn=`<div style="margin-top:auto;padding-top:14px;border-top:1px solid var(--line)"><button class="filebtn">총보상 확정</button></div>`;
+  if(gTC.band==='현장'){
+    wrap.innerHTML=attr+`<div class="ro" style="margin-top:24px">현장직은 Pay Band(밴드) 대상이 아니라 시장 %ile을 표시하지 않습니다. <span class="gray">(현장 = 밴드 없음)</span></div>`+confirmBtn;
+  }else{
+    const p1=r.pctile, p2=Math.min(95,Math.round(p1+perf/baseNow*100*1.2));
+    wrap.innerHTML=attr+`<div class="mkt" style="margin-top:20px">
+      <div class="mkttitle">시장 대비 %ile</div>
+      <div class="pbrow">
+        <div class="pbtop"><span class="pblab">기본연봉</span><span class="pbval">${p1}<span class="gray" style="font-weight:400;font-size:11px"> %ile</span></span></div>
+        <div class="pbtrack"><div class="pbfill f-base" style="width:${p1}%"></div><div class="pbmid"></div></div>
+      </div>
+      <div class="pbrow">
+        <div class="pbtop"><span class="pblab">총보상</span><span class="pbval">${p2}<span class="gray" style="font-weight:400;font-size:11px"> %ile</span></span></div>
+        <div class="pbtrack"><div class="pbfill f-tot" style="width:${p2}%"></div><div class="pbmid"></div></div>
+      </div>
+    </div>`+confirmBtn;
+  }
+}
+// 드릴다운 클릭 (이벤트 위임)
+document.getElementById('gLvlABody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-band]');if(!tr)return;gTC.band=tr.dataset.band;gTC.person=0;gTC.level='B';gRenderTC();});
+document.getElementById('gLvlBBody').addEventListener('click',e=>{const tr=e.target.closest('tr[data-person]');if(!tr)return;gTC.person=+tr.dataset.person;gTC.level='C';gRenderTC();});
+document.getElementById('gCrumbs').addEventListener('click',e=>{
+  if(e.target.closest('[data-back]')){ if(gTC.level==='C'){gTC.level='B';} else if(gTC.level==='B'){gTC.level='A';gTC.band=null;} gRenderTC(); return; }
+  const cr=e.target.closest('.cr[data-lvl]');if(!cr)return;const l=cr.dataset.lvl;if(l==='A'){gTC.level='A';gTC.band=null;}else if(l==='B'){gTC.level='B';}gRenderTC();
+});
+
+/* ===== 파일 업로드 바인딩 ===== */
+// k 4% = 고정값(설계정본 결정60). 당해 영업이익 = 데이터 탭 1-B에서 공급(opDerive→__set4op)
+// ④ 정책 파라미터: Cap(기본연봉총액 대비 상한·슬라이더 10~15%)만. 영업이익·k 입력칸은 ④ 화면에 없음(데이터 탭에서만)
+// 양식 내려받기 (CSV blob)
+function gDownload(name,rows){const csv=rows.map(r=>r.join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();URL.revokeObjectURL(a.href);}
+document.getElementById('gGradeForm').addEventListener('click',()=>gDownload('업적등급_양식.csv',[['사원코드','이름','업적등급'],['(예)10231','홍길동','A']]));
+document.getElementById('gSRForm').addEventListener('click',()=>gDownload('SR명단_양식.csv',[['사원코드','이름'],['(예)10231','홍길동']]));
+// 업적등급 파일: 업로드 → 차등 / 되돌리기 → 전원 B(빈 모드)
+function gSetGrade(on){
+  G.gradeOn=on;
+  const st=document.getElementById('gGradeStat');
+  st.textContent = on?'수령 · 차등 적용':'미수령 → 전원 B';
+  st.className='spill '+(on?'on':'off');
+  document.getElementById('gGradeClear').hidden=!on;
+  gRenderResult();
+}
+document.getElementById('gGradeFile').addEventListener('change',()=>gSetGrade(true));
+document.getElementById('gGradeClear').addEventListener('click',()=>{document.getElementById('gGradeFile').value='';gSetGrade(false);});
+// SR 명단 파일: 업로드 → 수령 / 명단 없음 → SR 0(빈 모드)
+function gSetSR(on){
+  G.srOn=on;
+  const st=document.getElementById('gSRStat');
+  st.textContent = on?'수령 · 예시 16명':'명단 없음 → SR 0';
+  st.className='spill '+(on?'on':'off');
+  gRenderResult();
+}
+document.getElementById('gSRFile').addEventListener('change',()=>gSetSR(true));
+document.getElementById('gSRClear').addEventListener('click',()=>{document.getElementById('gSRFile').value='';gSetSR(false);});
+
+/* ===== 정책 파라미터 슬라이더 (Cap) ===== */
+const gCapEl=document.getElementById('gCap'), gCapV=document.getElementById('gCapV');
+function gCapSync(){ if(gCapV)gCapV.textContent=(G.cap*100).toFixed(1)+'%'; }
+if(gCapEl)gCapEl.addEventListener('input',()=>{ G.cap=(parseFloat(gCapEl.value)||12.5)/100; gCapSync(); gRenderResult(); });
+gCapSync();
+gRenderResult();
+// 당해 영업이익 = 데이터 탭 1-B 「연도별 영업이익」에서 주입(opDerive) → Funding 재계산
+window.__set4op=function(v){ G.op=(parseFloat(v)||0); gRenderResult(); };
+})();
+
+/* ===== 연도별 영업이익 (양식 업로드) → ② 방어선(전년) · ④ Funding(당해) 자동 참조 (§66-2) ===== */
+let OP_YEARS={2023:40.9,2024:65.8,2025:89.5};   // 억 · 발생 영업이익(재무제표) · 선탑재 3개년 · 업로드로 추가/교체(매년 결산 후)
+function opRenderLoaded(){
+  const el=document.getElementById('opLoaded'); if(!el)return;
+  const ys=Object.keys(OP_YEARS).map(Number).sort((a,b)=>a-b);
+  el.innerHTML = ys.length? `적재: ${ys.map(y=>`${y} <b>${OP_YEARS[y]}</b>`).join(' · ')} <span class="gray">(${ys.length}개년)</span>` : '적재된 연도 없음';
+}
+function opDerive(){
+  const bsel=document.getElementById('baseYear'); const base=parseInt(bsel?bsel.value:0,10)||0;
+  if(!base) return;   // 기준연도 미해결 시 기본값(F.op_profit·G.op) 유지
+  // 전년(② 방어선) = 기준연도-1 실적 · 없으면 가장 최근 실적
+  let prev=OP_YEARS[base-1];
+  if(prev==null){const ys=Object.keys(OP_YEARS).map(Number).filter(y=>y<base).sort((a,b)=>b-a);prev=ys.length?OP_YEARS[ys[0]]:0;}
+  // 당해(④ Funding) = 기준연도 실적 · 미발행이면 전년 값 사용(사용자 확정 0811)
+  let cur=OP_YEARS[base]; if(cur==null)cur=prev;
+  if(typeof F!=='undefined') F.op_profit=prev;                 // ② 방어선 상한 base
+  if(window.__set4op) window.__set4op(cur);                    // ④ Funding 재계산
+  if(typeof fRenderResult==='function') fRenderResult();        // ②③ 재렌더(방어선 반영)
+}
+// 양식(현재값) 내려받기 — 헤더 + 현재 적재 연도(BOM CSV)
+{const _f=document.getElementById('opForm'); if(_f)_f.addEventListener('click',()=>{
+  const rows=[['연도','영업이익(억)'],...Object.keys(OP_YEARS).map(Number).sort((a,b)=>a-b).map(y=>[y,OP_YEARS[y]])];
+  fDownload('연도별영업이익_양식.csv',rows);
+});}
+// 업로드 → CSV 파싱(연도,영업이익) → OP_YEARS 병합(추가/갱신) → 재계산
+{const _u=document.getElementById('opFile'); if(_u)_u.addEventListener('change',e=>{
+  const file=e.target.files&&e.target.files[0]; if(!file)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    const next={};
+    String(rd.result).split(/\r?\n/).forEach(line=>{
+      const c=line.split(','); const y=parseInt(c[0],10), v=parseFloat(c[1]);
+      if(!isNaN(y)&&y>1900&&y<2200&&!isNaN(v)) next[y]=v;   // 헤더·빈줄 자동 무시
+    });
+    const st=document.getElementById('opStat');
+    if(Object.keys(next).length){ OP_YEARS=Object.assign({},OP_YEARS,next); if(st){st.textContent='업로드 수령';st.className='spill on';} opRenderLoaded(); opDerive(); }
+    else if(st){ st.textContent='형식 오류';st.className='spill wait'; }
+  };
+  rd.readAsText(file,'utf-8');
+  e.target.value='';   // 같은 파일 재선택 허용
+});}
+{const _by=document.getElementById('baseYear'); if(_by)_by.addEventListener('change',()=>{ if(_by.value!=='__add') opDerive(); });}
+opRenderLoaded();
+opDerive();
+</script>
+</body>
+</html>
